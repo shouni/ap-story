@@ -81,3 +81,30 @@ func TestGetCharacterDetailReturns404ForUnknownCharacter(t *testing.T) {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
 	}
 }
+
+// TestGetCharacterDetailReturnsSheets pins that the JSON detail carries the supplementary sheets as gs:// URIs,
+// which is how a caller choosing images to attach learns which aspects of the character exist.
+func TestGetCharacterDetailReturnsSheets(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, &fakeComicRepository{})
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/metan", "", "characterID", "metan")
+	req.Header.Set("Accept", "application/json")
+	rec := httptest.NewRecorder()
+
+	h.Character(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	var resp characterDetailResponse
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+	if got := resp.Sheets["expressions"]; got != "gs://test-bucket/character-reference/metan/expressions.png" {
+		t.Errorf("sheets[expressions] = %q", got)
+	}
+	if _, ok := resp.Sheets["outfit"]; ok {
+		t.Errorf("sheets has outfit, want it absent: %v", resp.Sheets)
+	}
+}

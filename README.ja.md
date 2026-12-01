@@ -143,7 +143,7 @@ SA と IAM の定義はインフラ側の Terraform にあります。
 | `POST` | `/jobs/{jobID}/duplicate` | 作品を別の言語用の新しいジョブに複製します（JSON `{"lang": "en"}`）。台本とコマ画像を写し、ページは写しません。作品が無ければ `404`、`queued` / `running` の間は `409`。`202` と複製先の `Location` |
 | `GET` | `/jobs/{jobID}/images/*` | コマ・ページ画像への署名付き URL リダイレクト（302） |
 | `GET` | `/characters` | キャラクター一覧。ブラウザにはマスター参照画像のサムネイル付き、JSON には id・name・reference_url（画像 URL は `gs://` のまま） |
-| `GET` | `/characters/{characterID}` | キャラクター詳細。ブラウザにはサイズ / アスペクト比ごとのマスター参照画像と、デザインシート生成履歴の最新 12 件。JSON には生成履歴の全件（新しい順） |
+| `GET` | `/characters/{characterID}` | キャラクター詳細。ブラウザにはサイズ / アスペクト比ごとのマスター参照画像、種類ごとの補助の設定画（表情 / 別の衣装 / 小物。未登録の種類も表示）、デザインシート生成履歴の最新 12 件。JSON には `sheets`（種類 → gs:// URI）と生成履歴の全件（新しい順） |
 | `GET` | `/characters/{characterID}/design-sheets` | デザインシート生成履歴の全件表示（新しい順、削除ボタン付き） |
 | `DELETE` | `/characters/{characterID}/design-sheets/{jobID}` | デザインシート生成履歴 1 件の削除。単体生成ジョブなら state も削除、作品ジョブは state 内の参照だけを除きます |
 | `GET` | `/characters/images/*` | デザインシート生成履歴の画像への署名付き URL リダイレクト |
