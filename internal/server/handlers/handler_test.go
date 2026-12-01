@@ -34,6 +34,11 @@ func testCharacters(t *testing.T) *characterkit.Characters {
 			ReferenceURLs: map[string]string{
 				"16:9": "gs://test-bucket/character-reference/metan/16x9.png",
 			},
+			// One sheet copied beside the reference, one left at its generation path, and no outfit sheet.
+			Sheets: map[string]string{
+				characterkit.SheetExpressions: "gs://test-bucket/character-reference/metan/expressions.png",
+				characterkit.SheetParts:       "gs://test-bucket/character/metan/job-9.png",
+			},
 			VisualCues: []string{"purple hair"},
 		},
 	})

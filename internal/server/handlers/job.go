@@ -172,6 +172,7 @@ func (h *Handler) Character(w http.ResponseWriter, r *http.Request) {
 			Name:          char.Name,
 			ReferenceURL:  char.ReferenceURL,
 			ReferenceURLs: char.ReferenceURLs,
+			Sheets:        char.Sheets,
 			History:       history,
 		})
 		return
@@ -181,6 +182,7 @@ func (h *Handler) Character(w http.ResponseWriter, r *http.Request) {
 		CharacterID: characterID,
 		Name:        char.Name,
 		References:  h.buildCharacterReferences(char.ReferenceURL, char.ReferenceURLs),
+		Sheets:      h.buildCharacterSheets(char),
 	}
 
 	history, err := h.buildCharacterHistoryImages(r, characterID)

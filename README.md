@@ -143,7 +143,7 @@ and they are registered regardless of role.
 | `POST` | `/jobs/{jobID}/duplicate` | Copy a work into a new job for another language (JSON `{"lang": "en"}`). The script and the panel images are copied; the pages are not. `404` when the work does not exist, `409` while it is `queued` / `running`. `202` and `Location` of the copy |
 | `GET` | `/jobs/{jobID}/images/*` | Redirect (302) to a signed URL of a panel or page image |
 | `GET` | `/characters` | Character list. Browsers get thumbnails of the master reference images; JSON gets id, name and reference_url (image URLs stay `gs://`) |
-| `GET` | `/characters/{characterID}` | Character detail. Browsers get the master reference images per size / aspect ratio and the latest 12 design-sheet generations; JSON gets the whole generation history (newest first) |
+| `GET` | `/characters/{characterID}` | Character detail. Browsers get the master reference images per size / aspect ratio, the supplementary sheets by kind (expressions / separate costume / props, with unregistered kinds marked) and the latest 12 design-sheet generations; JSON gets `sheets` (kind → gs:// URI) and the whole generation history (newest first) |
 | `GET` | `/characters/{characterID}/design-sheets` | The whole design-sheet generation history (newest first, with delete buttons) |
 | `DELETE` | `/characters/{characterID}/design-sheets/{jobID}` | Delete one design-sheet generation record. For a standalone job the state is deleted too; for a comic job only the reference inside the state is removed |
 | `GET` | `/characters/images/*` | Redirect to a signed URL of a design-sheet history image |

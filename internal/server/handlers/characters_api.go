@@ -15,9 +15,12 @@ type characterSummaryResponse struct {
 
 // characterDetailResponse is the response of GET /characters/{characterID}.
 type characterDetailResponse struct {
-	ID            string                              `json:"id"`
-	Name          string                              `json:"name"`
-	ReferenceURL  string                              `json:"reference_url,omitempty"`
-	ReferenceURLs map[string]string                   `json:"reference_urls,omitempty"`
-	History       []domain.CharacterDesignHistoryItem `json:"history"`
+	ID            string            `json:"id"`
+	Name          string            `json:"name"`
+	ReferenceURL  string            `json:"reference_url,omitempty"`
+	ReferenceURLs map[string]string `json:"reference_urls,omitempty"`
+	// Sheets are the supplementary design sheets keyed by kind (expressions / outfit / parts), as gs:// URIs.
+	// A caller choosing which images to attach to a generation reads which aspects exist from here.
+	Sheets  map[string]string                   `json:"sheets,omitempty"`
+	History []domain.CharacterDesignHistoryItem `json:"history"`
 }

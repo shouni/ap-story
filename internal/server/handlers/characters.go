@@ -7,8 +7,55 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	characterkit "github.com/shouni/go-character-kit/character"
 	"github.com/shouni/go-serve-kit/respond"
 )
+
+// characterSheetLabels are the screen labels of the supplementary design sheets, by kind. The
+// order shown is characterkit.SheetKinds(), so a kind added to the kit appears here with its key
+// as the label until it gets one.
+//
+// outfit is labelled as a separate costume: the full-body reference already shows the everyday
+// clothes from three sides, so an outfit sheet that repeats them adds a second, competing
+// reference. The slot is for a costume the reference does not show (armor, a stage outfit).
+var characterSheetLabels = map[string]struct{ Label, Use string }{
+	characterkit.SheetExpressions: {"表情", "顔のアップ、感情を見せるカット"},
+	characterkit.SheetOutfit:      {"別の衣装", "参照画像と違う衣装のカット（鎧の姿など）"},
+	characterkit.SheetParts:       {"小物", "印になる小物が目立つカット（ヘッドホンなど）"},
+	characterkit.SheetParts2:      {"小物 2", "場面によってだけ使う小物のカット（浮かぶ鎧の板など）"},
+}
+
+// characterSheetImage is one supplementary design sheet slot passed to character_detail.html.
+// ImageURL is empty when the character has no sheet of that kind, and the slot is shown as unregistered.
+type characterSheetImage struct {
+	Kind     string
+	Label    string
+	Use      string
+	ImageURL string
+}
+
+// buildCharacterSheets lists every supplementary sheet kind with the character's sheet, if any.
+//
+// Every kind is listed, registered or not, so the page shows which pieces of the character are still
+// missing. A sheet is usually copied to character-reference/ beside the master reference, but a sheet
+// left at its generation path (character/{id}/{jobID}.png) is shown too.
+func (h *Handler) buildCharacterSheets(char *characterkit.Character) []characterSheetImage {
+	kinds := characterkit.SheetKinds()
+	sheets := make([]characterSheetImage, 0, len(kinds))
+	for _, kind := range kinds {
+		label := characterSheetLabels[kind]
+		if label.Label == "" {
+			label.Label = kind
+		}
+		uri := char.SheetURL(kind)
+		url := h.characterReferenceWebPath(uri)
+		if url == "" {
+			url = h.characterImageWebPath(uri)
+		}
+		sheets = append(sheets, characterSheetImage{Kind: kind, Label: label.Label, Use: label.Use, ImageURL: url})
+	}
+	return sheets
+}
 
 // referenceAspectOrder is the display order of aspect ratios in character_detail.html.
 // 3:4 comes first because panels and pages are generated at that ratio (go-comic-kit's
@@ -46,6 +93,10 @@ type characterDetailData struct {
 	// References are the master reference images (the default + per aspect ratio). They are the "reference"
 	// look used as generation input, managed separately from the AI-generated design-sheet history.
 	References []characterReferenceImage
+	// Sheets are the supplementary design sheets (expressions, a separate costume, props), one slot per kind.
+	// They are attached next to the reference when a cut needs that aspect, so they are shown apart from
+	// both the reference and the history.
+	Sheets []characterSheetImage
 	// History is the AI-generated design-sheet history (newest first, at most characterDetailHistoryLimit items).
 	// Sheets generated for several characters together are not shown here
 	// (they are recorded only under character/{single character ID}/).
