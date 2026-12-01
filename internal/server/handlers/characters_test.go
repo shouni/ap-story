@@ -238,3 +238,31 @@ func TestDeleteCharacterDesignReturns404ForUnknownCharacter(t *testing.T) {
 		t.Errorf("repository delete should not be called for unknown character")
 	}
 }
+
+// TestServeCharacterDetailRendersSheetsByKind pins the supplementary sheets section: every kind gets a slot,
+// a registered sheet shows its image whether it sits beside the reference or at its generation path, and a
+// missing kind reads as unregistered instead of disappearing (the page is where you see what is still missing).
+func TestServeCharacterDetailRendersSheetsByKind(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, &fakeComicRepository{})
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/metan", "", "characterID", "metan")
+	rec := httptest.NewRecorder()
+
+	h.Character(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"補助の設定画",
+		`id="sheet-expressions"`, "表情", "/characters/reference/metan/expressions.png",
+		`id="sheet-parts"`, "小物", "/characters/images/metan/job-9.png",
+		`id="sheet-outfit"`, "別の衣装", "未登録",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
+}
