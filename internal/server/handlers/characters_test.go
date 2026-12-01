@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	characterkit "github.com/shouni/go-character-kit/character"
 
 	"github.com/shouni/ap-story/internal/domain"
 )
@@ -260,9 +261,22 @@ func TestServeCharacterDetailRendersSheetsByKind(t *testing.T) {
 		`id="sheet-expressions"`, "表情", "/characters/reference/metan/expressions.png",
 		`id="sheet-parts"`, "小物", "/characters/images/metan/job-9.png",
 		`id="sheet-outfit"`, "別の衣装", "未登録",
+		`id="sheet-parts2"`, "小物 2",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)
+		}
+	}
+}
+
+// TestEverySheetKindHasALabel fails when go-character-kit gains a sheet kind the detail page has no
+// Japanese label for (the page would fall back to showing the raw key).
+func TestEverySheetKindHasALabel(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range characterkit.SheetKinds() {
+		if characterSheetLabels[kind].Label == "" {
+			t.Errorf("sheet kind %q has no label in characterSheetLabels", kind)
 		}
 	}
 }

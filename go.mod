@@ -7,7 +7,7 @@ require (
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/shouni/gcp-kit v1.22.2
 	github.com/shouni/genai-kit v1.8.4
-	github.com/shouni/go-character-kit v1.4.0
+	github.com/shouni/go-character-kit v1.5.0
 	github.com/shouni/go-comic-kit v1.12.0
 	github.com/shouni/go-http-kit v1.13.6
 	github.com/shouni/go-job-kit v1.5.11

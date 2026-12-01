@@ -22,6 +22,7 @@ var characterSheetLabels = map[string]struct{ Label, Use string }{
 	characterkit.SheetExpressions: {"表情", "顔のアップ、感情を見せるカット"},
 	characterkit.SheetOutfit:      {"別の衣装", "参照画像と違う衣装のカット（鎧の姿など）"},
 	characterkit.SheetParts:       {"小物", "印になる小物が目立つカット（ヘッドホンなど）"},
+	characterkit.SheetParts2:      {"小物 2", "場面によってだけ使う小物のカット（浮かぶ鎧の板など）"},
 }
 
 // characterSheetImage is one supplementary design sheet slot passed to character_detail.html.
