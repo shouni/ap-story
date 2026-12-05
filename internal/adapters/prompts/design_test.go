@@ -198,6 +198,15 @@ func TestDesignPromptSupplementaryLayouts(t *testing.T) {
 		t.Errorf("parts negative = %q, should not forbid what the sheet is made of", negative)
 	}
 
+	system, user, negative = build(domain.DesignLayoutPortrait)
+	if !strings.Contains(user, "a single head-and-shoulders portrait") || !strings.Contains(system, "exactly one portrait") ||
+		strings.Contains(system, "head to toe") || strings.Contains(system, "six cells") || strings.Contains(user, "five fingers") {
+		t.Errorf("portrait: user = %q / system = %q", user, system)
+	}
+	if strings.Contains(negative, "close-up detail insets") {
+		t.Errorf("portrait negative = %q, should not forbid a head-and-shoulders crop", negative)
+	}
+
 	system, user, _ = build(domain.DesignLayoutOutfit)
 	if !strings.Contains(user, "front view and back view") || !strings.Contains(system, "one complete, physically connected body") {
 		t.Errorf("outfit: user = %q / system = %q, want full-body rules", user, system)
