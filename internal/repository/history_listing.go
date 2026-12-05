@@ -22,13 +22,16 @@ import (
 
 const comicsPrefix = "comics"
 
+// designJobsPrefix holds the state of standalone design-sheet jobs (domain.DesignJobOutputDir).
+const designJobsPrefix = "design-jobs"
+
 // historyLoadConcurrency is the concurrency for loading one page's worth of states.
 const historyLoadConcurrency = 10
 
 // ListHistoryPage fetches the history list with paging.
-// /history covers only actual comic works. The state of a standalone design-sheet job is saved
-// under design-jobs/, so it does not appear in the comics/ listing, and listing and paging IDs
-// completes without reading any state (only the selected page is loaded).
+// /history covers only actual comic works. A standalone design-sheet job keeps its state under
+// design-jobs/, but its status record (status.json) sits under comics/{jobID} like every job's,
+// so listJobIDs takes the design-sheet jobs out before paging (only the selected page is loaded).
 // States with no chapters (standalone jobs left in comics/ in the legacy format, or the fallback
 // value of a failed read) are excluded from display just in case.
 func (r *ComicRepository) ListHistoryPage(ctx context.Context, page int, perPage int) (domain.ComicHistoryPage, error) {
@@ -65,8 +68,13 @@ func (r *ComicRepository) ListHistoryPage(ctx context.Context, page int, perPage
 // Only one kind is listed (directly under comics/), so a fixed key is enough.
 const jobIDListCacheKey = "job-ids"
 
-// listJobIDs collects job IDs from the job directories directly under comics/.
-// It scans the whole bucket, so a short-TTL cache sits in front of it.
+// listJobIDs collects the comic job IDs: the job directories directly under comics/, minus the
+// design-sheet jobs found under design-jobs/. It scans both prefixes, so a short-TTL cache sits
+// in front of it.
+//
+// The design-sheet jobs must go before paging, not after: filtered after, a run of twenty new
+// sheets filled the first page with jobs the chapter filter then dropped, and /jobs showed an
+// empty page with every comic on page 2 (2026-12-06).
 //
 // The scan itself is joblist's job (with a delimiter, so each job comes back as one entry.
 // Without it every artifact underneath (the panel and page images in images/) would come back,
@@ -78,7 +86,25 @@ const jobIDListCacheKey = "job-ids"
 // display.
 func (r *ComicRepository) listJobIDs(ctx context.Context) ([]string, error) {
 	return r.jobIDCache.Load(ctx, jobIDListCacheKey, func(ctx context.Context) ([]string, error) {
-		return joblist.Collect(ctx, r.store, remoteio.BuildURI(remoteio.SchemeGCS, r.bucket, comicsPrefix))
+		ids, err := joblist.Collect(ctx, r.store, remoteio.BuildURI(remoteio.SchemeGCS, r.bucket, comicsPrefix))
+		if err != nil {
+			return nil, err
+		}
+		designIDs, err := joblist.Collect(ctx, r.store, remoteio.BuildURI(remoteio.SchemeGCS, r.bucket, designJobsPrefix))
+		if err != nil {
+			return nil, err
+		}
+		designs := make(map[string]struct{}, len(designIDs))
+		for _, id := range designIDs {
+			designs[id] = struct{}{}
+		}
+		comics := ids[:0:0]
+		for _, id := range ids {
+			if _, ok := designs[id]; !ok {
+				comics = append(comics, id)
+			}
+		}
+		return comics, nil
 	})
 }
 
