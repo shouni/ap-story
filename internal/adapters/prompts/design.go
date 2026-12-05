@@ -39,6 +39,11 @@ const (
 	// a body wearing them, where small items get hidden or moved to the wrong side.
 	designLayoutParts = "a props and accessories sheet of the same character: each accessory and prop from the description drawn on its own, with no person in the image, separated and evenly spaced on the background at a readable size, each item shown whole with the exact colours, materials and details of the description"
 
+	// designLayoutPortrait: one face, front-facing and calm, so it can anchor a face in every
+	// scene; an expression of its own would pull every later face towards it. Accessories carried
+	// on the neck or head follow the description (visual_cues_override can leave them out).
+	designLayoutPortrait = "a single head-and-shoulders portrait of the character, facing the viewer straight on, centered, with a calm neutral expression and the mouth closed, the head and the top of the shoulders filling most of the frame, the whole head and hair inside the frame"
+
 	designLayoutPromptFormat = "Layout: %s"
 
 	// designSystemIntro opens the system instruction. It names no work: the same sheets serve
@@ -67,6 +72,10 @@ This sheet is the canonical identity reference that every downstream panel, page
 	// the full-body rules, which would forbid them as "floating heads, partial bodies".
 	designRulesExpressions = `- Every portrait shows the SAME character from the shoulders up, complete within its own cell, with identical hairstyle, hair color, eye color, skin tone and visible accessories. Only the facial expression changes.
 - Keep the six cells evenly sized and separated by plain background, with no borders drawn.`
+	// designRulesPortrait apply to the portrait: one face, so the full-body rules (which forbid a
+	// head-and-shoulders crop) and the multi-cell rules of the expression sheet both stay out.
+	designRulesPortrait = `- Draw exactly one portrait of the character, from the top of the shoulders up, with no other figures, cells, or insets.
+- Draw the face with clear, symmetric features, the hairstyle, hair color, eye color, and skin tone exactly as in the reference, and only the accessories the description names.`
 	// designRulesParts apply to the props sheet: no person, so the body rules do not apply.
 	designRulesParts = `- Draw only the accessories and props, never a person or a body part wearing them.
 - Draw each item once, whole and uncropped, as a clean product-style illustration in the same art style as the character.`
@@ -103,7 +112,8 @@ func (p DesignPrompt) BuildDesignSheet(data *ports.DesignSheetPromptData) (syste
 	}
 
 	baseNegative := designNegativePrompt
-	if data.Layout == domain.DesignLayoutExpressions || data.Layout == domain.DesignLayoutParts {
+	if data.Layout == domain.DesignLayoutExpressions || data.Layout == domain.DesignLayoutParts ||
+		data.Layout == domain.DesignLayoutPortrait {
 		baseNegative = designNegativePromptSupplementary
 	}
 	styleSuffix, negative, err := resolveStyle(p.Styles, data.StyleMode, baseNegative, designSuffix)
@@ -137,7 +147,7 @@ func (p DesignPrompt) BuildDesignSheet(data *ports.DesignSheetPromptData) (syste
 		"flat even neutral lighting",
 		"sharp focus",
 	)
-	if data.Layout != domain.DesignLayoutParts {
+	if data.Layout != domain.DesignLayoutParts && data.Layout != domain.DesignLayoutPortrait {
 		promptParts = append(promptParts, "perfectly drawn hands with five fingers per hand")
 	}
 
@@ -155,6 +165,8 @@ func designSystemPrompt(data *ports.DesignSheetPromptData) string {
 		parts = append(parts, designRulesExpressions)
 	case domain.DesignLayoutParts:
 		parts = append(parts, designRulesParts)
+	case domain.DesignLayoutPortrait:
+		parts = append(parts, designRulesPortrait)
 	default:
 		parts = append(parts, designRulesFullBody)
 	}
@@ -196,6 +208,8 @@ func designLayout(numChars int, layout string) string {
 		return designLayoutOutfit
 	case domain.DesignLayoutParts:
 		return designLayoutParts
+	case domain.DesignLayoutPortrait:
+		return designLayoutPortrait
 	case ports.DesignLayoutSingleView:
 		if numChars > 1 {
 			return designLayoutSingleViewMultiChar
