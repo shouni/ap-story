@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"iter"
 	"slices"
@@ -122,6 +123,30 @@ func TestListHistoryPageBuildsSummariesFromState(t *testing.T) {
 	item := page.Items[0]
 	if item.JobID != "job-1" || item.Title != "夜明けのデプロイ" || item.ChapterCount != 1 || item.PanelCount != 2 {
 		t.Errorf("job-1 summary = %+v, unexpected", item)
+	}
+}
+
+// A design-sheet job's status.json sits under comics/ like every job's. Those jobs must be left
+// out before paging, or a run of new sheets fills the first page with rows the chapter filter
+// drops and the comics move to page 2.
+func TestListHistoryPageSkipsDesignJobsBeforePaging(t *testing.T) {
+	t.Parallel()
+
+	store := newMemStore()
+	putState(store, "c-20260811-120000-000000000001", `{"version":1,"id":"c-20260811-120000-000000000001","title":"漫画","chapters":[{"id":"ch01"}]}`)
+	for i := 0; i < 3; i++ {
+		id := fmt.Sprintf("c-20261205-12000%d-00000000000%d", i, i+2)
+		store.put("gs://test-bucket/comics/"+id+"/status.json", `{"state":"succeeded"}`)
+		store.put("gs://test-bucket/design-jobs/"+id+"/comic_state.json", `{"version":1,"id":"`+id+`"}`)
+	}
+
+	repo := newTestRepository(store)
+	page, err := repo.ListHistoryPage(context.Background(), 1, 2)
+	if err != nil {
+		t.Fatalf("ListHistoryPage failed: %v", err)
+	}
+	if page.Total != 1 || len(page.Items) != 1 || page.Items[0].Title != "漫画" {
+		t.Fatalf("page = %+v, want the one comic on page 1", page)
 	}
 }
 
