@@ -52,4 +52,8 @@ func TestDesignSheetLayoutValidation(t *testing.T) {
 		!strings.Contains(err.Error(), "one character at a time") {
 		t.Errorf("expressions for two characters: err = %v, want one character at a time", err)
 	}
+	if err := task(DesignLayoutPortrait, "das_akari", "das_hikari").ValidateSubmission(); err == nil ||
+		!strings.Contains(err.Error(), "one character at a time") {
+		t.Errorf("portrait for two characters: err = %v, want one character at a time", err)
+	}
 }
