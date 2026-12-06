@@ -238,7 +238,7 @@ func newTestRunner(t *testing.T, store *memStore, ops *ports.Operations) *Runner
 func newTestRunnerWithNotifier(t *testing.T, store *memStore, ops *ports.Operations, notifier domain.Notifier) *Runner {
 	t.Helper()
 	r, err := New(Dependencies{
-		Ops:      ops,
+		Ops:      FixedOperations(ops),
 		Reader:   store,
 		Writer:   store,
 		Bucket:   "test-bucket",
@@ -277,11 +277,11 @@ func TestNewValidatesRequiredDependencies(t *testing.T) {
 
 	cases := map[string]Dependencies{
 		"Ops":    {Reader: store, Writer: store, Bucket: "b"},
-		"Reader": {Ops: completeOps(), Writer: store, Bucket: "b"},
-		"Writer": {Ops: completeOps(), Reader: store, Bucket: "b"},
-		"Bucket": {Ops: completeOps(), Reader: store, Writer: store},
+		"Reader": {Ops: FixedOperations(completeOps()), Writer: store, Bucket: "b"},
+		"Writer": {Ops: FixedOperations(completeOps()), Reader: store, Bucket: "b"},
+		"Bucket": {Ops: FixedOperations(completeOps()), Reader: store, Writer: store},
 		// The batch generators are called directly from steps, so if missing, startup must fail
-		"Ops.Panel/Page": {Ops: batchless, Reader: store, Writer: store, Bucket: "b"},
+		"Ops.Panel/Page": {Ops: FixedOperations(batchless), Reader: store, Writer: store, Bucket: "b"},
 	}
 	for name, deps := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -961,7 +961,7 @@ func TestRunnerPassesImageLayout(t *testing.T) {
 	panel := &fakePanel{}
 	page := &fakePage{}
 	r, err := New(Dependencies{
-		Ops:    fullOps(&fakeOutline{}, &fakeChapterScript{}, &fakeDesignSheet{}, panel, page),
+		Ops:    FixedOperations(fullOps(&fakeOutline{}, &fakeChapterScript{}, &fakeDesignSheet{}, panel, page)),
 		Reader: store,
 		Writer: store,
 		Layout: ImageLayout{AspectRatio: "16:9", PanelImageSize: "1K", PageImageSize: "2K"},
@@ -1107,5 +1107,52 @@ func TestRunnerRecordsImageModelOnFirstRender(t *testing.T) {
 	}
 	if panel.lastBatchOpts.Model != "image-alt" {
 		t.Errorf("model = %q, want image-alt (inheriting the record)", panel.lastBatchOpts.Model)
+	}
+}
+
+// TestRunnerTakesOperationsOncePerRun pins that a run asks its OperationsSource once and uses the
+// answer for every step: the operations carry the character roster, which is reloaded while the
+// service runs, and one job must not switch rosters between its chapters. The next run sees the
+// operations rebuilt for a newer roster.
+func TestRunnerTakesOperationsOncePerRun(t *testing.T) {
+	t.Parallel()
+	store := newMemStore()
+	first := &fakeOutline{}
+	second := &fakeOutline{}
+	current := fullOps(first, &fakeChapterScript{}, &fakeDesignSheet{}, &fakePanel{}, &fakePage{})
+	calls := 0
+	r, err := New(Dependencies{
+		Ops: func() (*ports.Operations, error) {
+			calls++
+			return current, nil
+		},
+		Reader: store,
+		Writer: store,
+		Bucket: "test-bucket",
+	})
+	if err != nil {
+		t.Fatalf("New failed: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("New asked for operations %d times, want 1 (the startup check)", calls)
+	}
+
+	run := func(jobID string) {
+		t.Helper()
+		task := &domain.Task{Command: domain.TaskCommandComposeComic, JobID: jobID, SourceText: "元文章"}
+		if err := r.Run(context.Background(), task); err != nil {
+			t.Fatalf("Run failed: %v", err)
+		}
+	}
+
+	run("job-one")
+	if calls != 2 {
+		t.Errorf("a compose run asked for operations %d times, want once", calls-1)
+	}
+
+	current = fullOps(second, &fakeChapterScript{}, &fakeDesignSheet{}, &fakePanel{}, &fakePage{})
+	run("job-two")
+	if first.called != 1 || second.called != 1 {
+		t.Errorf("outline calls = (%d, %d), want each run on the operations current at its start", first.called, second.called)
 	}
 }

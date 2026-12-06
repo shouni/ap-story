@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	characterkit "github.com/shouni/go-character-kit/character"
 
 	"github.com/shouni/ap-story/internal/domain"
 
@@ -71,7 +72,7 @@ func (h *Handler) JobScriptUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	before := domain.NewScriptDraft(state)
-	if err := draft.ApplyTo(state, h.isKnownSpeaker); err != nil {
+	if err := draft.ApplyTo(state, knownSpeaker(h.roster())); err != nil {
 		respond.ErrorJSON(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -104,12 +105,15 @@ type scriptUpdateResponse struct {
 	Script domain.ScriptDraft `json:"script"`
 }
 
-// isKnownSpeaker reports whether a speaker ID is a registered character.
-func (h *Handler) isKnownSpeaker(id string) bool {
-	if h.characters == nil {
-		return true
+// knownSpeaker reports whether a speaker ID is a registered character in chars. It takes one
+// roster for the whole script, so every line of one edit is checked against the same definitions.
+func knownSpeaker(chars *characterkit.Characters) func(string) bool {
+	return func(id string) bool {
+		if chars == nil {
+			return true
+		}
+		return chars.GetCharacter(id) != nil
 	}
-	return h.characters.GetCharacter(id) != nil
 }
 
 // rejectWhileJobIsRunning refuses edits while the target job is running.

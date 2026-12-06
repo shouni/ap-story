@@ -1,10 +1,13 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	characterkit "github.com/shouni/go-character-kit/character"
 
 	"github.com/shouni/ap-story/internal/domain"
 )
@@ -106,5 +109,48 @@ func TestGetCharacterDetailReturnsSheets(t *testing.T) {
 	}
 	if _, ok := resp.Sheets["outfit"]; ok {
 		t.Errorf("sheets has outfit, want it absent: %v", resp.Sheets)
+	}
+}
+
+// TestCharacterDetailShowsASheetRegisteredAfterStartup pins that handlers read the roster per
+// request: a sheet added to characters.json after startup shows on the detail page once the roster
+// reloads, instead of staying hidden until the service restarts.
+func TestCharacterDetailShowsASheetRegisteredAfterStartup(t *testing.T) {
+	t.Parallel()
+
+	roster := `[{"id":"metan","name":"Metan","visual_cues":["purple hair"]}]`
+	live, err := characterkit.LoadLive(t.Context(), func(context.Context) ([]byte, error) { return []byte(roster), nil })
+	if err != nil {
+		t.Fatalf("LoadLive() error = %v", err)
+	}
+	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, &fakeComicRepository{})
+	h.characters = live
+
+	sheets := func() map[string]string {
+		t.Helper()
+		req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/metan", "", "characterID", "metan")
+		req.Header.Set("Accept", "application/json")
+		rec := httptest.NewRecorder()
+		h.Character(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		var resp characterDetailResponse
+		if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+			t.Fatalf("failed to decode response: %v", err)
+		}
+		return resp.Sheets
+	}
+
+	if got := sheets(); len(got) != 0 {
+		t.Fatalf("sheets before the edit = %v, want none", got)
+	}
+	roster = `[{"id":"metan","name":"Metan","visual_cues":["purple hair"],` +
+		`"sheets":{"outfit":"gs://test-bucket/character-reference/metan/outfit.png"}}]`
+	if changed, err := live.Reload(t.Context()); err != nil || !changed {
+		t.Fatalf("Reload() = (%v, %v), want (true, nil)", changed, err)
+	}
+	if got := sheets()["outfit"]; got != "gs://test-bucket/character-reference/metan/outfit.png" {
+		t.Errorf("sheets[outfit] after the reload = %q", got)
 	}
 }

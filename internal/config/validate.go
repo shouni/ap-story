@@ -53,6 +53,9 @@ func (c *Config) ValidateEssentialConfig() error {
 	}
 	// CHARACTERS_JSON_PATH is optional. Unset, it falls back to go-character-kit's embedded
 	// default character definitions (internal/adapters.LoadCharacters).
+	if c.Storage.CharactersReloadInterval < 0 {
+		return fmt.Errorf("CHARACTERS_RELOAD_INTERVAL must not be negative (0 turns reloading off), got %s", c.Storage.CharactersReloadInterval)
+	}
 
 	if c.Server.Role.ServesWeb() {
 		if err := c.validateWebConfig(); err != nil {

@@ -239,7 +239,7 @@ func newStatusTestRunner(t *testing.T, jobStatus domain.JobStatusStore, steps ..
 
 	store := newMemStore()
 	deps := Dependencies{
-		Ops:     completeOps(),
+		Ops:     FixedOperations(completeOps()),
 		Reader:  store,
 		Writer:  store,
 		Bucket:  "bucket",
@@ -267,7 +267,7 @@ func newOutcomeTestRunner(
 
 	store := newMemStore()
 	r, err := New(Dependencies{
-		Ops:       completeOps(),
+		Ops:       FixedOperations(completeOps()),
 		Reader:    store,
 		Writer:    store,
 		Bucket:    "bucket",

@@ -211,7 +211,7 @@ func newTestHandlerFull(t *testing.T, q *fakeTaskQueue, repo *fakeComicRepositor
 		Repository:   repo,
 		Signer:       signer,
 		Bucket:       "test-bucket",
-		Characters:   testCharacters(t),
+		Characters:   characterkit.NewLive(testCharacters(t)),
 		ImageModels:  []string{"image-model", "image-alt"},
 		GeminiModels: []string{"gemini-model", "gemini-alt"},
 		// In production these are template names under assets/prompts. Here the only purpose is

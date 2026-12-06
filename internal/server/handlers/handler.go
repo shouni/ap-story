@@ -26,11 +26,13 @@ type Handler struct {
 	taskQueue  domain.TaskQueue
 	repository domain.ComicRepository
 	// jobStatus is where job progress is recorded and read. Unset, the status features are disabled.
-	jobStatus  domain.JobStatusStore
-	signer     Signer
-	bucket     string
-	templates  map[string]*template.Template
-	characters *characterkit.Characters
+	jobStatus domain.JobStatusStore
+	signer    Signer
+	bucket    string
+	templates map[string]*template.Template
+	// characters is reloaded while the service runs (CHARACTERS_RELOAD_INTERVAL). Read it through
+	// roster, once per request.
+	characters *characterkit.Live
 	// imageModels / geminiModels are the generation forms' model options (the head is the default).
 	// When empty, no options are shown. They are also the allowlist used to validate the JSON API.
 	imageModels  []string
@@ -48,11 +50,20 @@ type HandlerOptions struct {
 	JobStatus    domain.JobStatusStore
 	Signer       Signer
 	Bucket       string
-	Characters   *characterkit.Characters
+	Characters   *characterkit.Live
 	ImageModels  []string
 	GeminiModels []string
 	ScriptModes  []prompts.ModeInfo
 	StyleModes   []prompts.ModeInfo
+}
+
+// roster returns the character definitions as of this request.
+//
+// characters.json is reloaded while the service runs, so a handler calls roster once and keeps
+// the result for the rest of the request: a check and the response built after it must not see
+// two different rosters.
+func (h *Handler) roster() *characterkit.Characters {
+	return h.characters.Current()
 }
 
 // NewHandler initialises a new handler from the given configuration.

@@ -68,6 +68,10 @@ type TasksConfig struct {
 type StorageConfig struct {
 	GCSBucket          string `env:"STORY_BUCKET"`
 	CharactersJSONPath string `env:"CHARACTERS_JSON_PATH"`
+	// CharactersReloadInterval is how often CharactersJSONPath is read again to pick up an edit
+	// without a restart. 0 turns reloading off; a negative value is refused at startup. Unused
+	// when CharactersJSONPath is empty, since the embedded roster never changes.
+	CharactersReloadInterval time.Duration `env:"CHARACTERS_RELOAD_INTERVAL" envDefault:"5m"`
 }
 
 // NotificationConfig is the notification configuration.

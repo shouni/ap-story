@@ -55,8 +55,8 @@ func (h *Handler) buildDesignSheetFormData(selected []string) designSheetFormDat
 	}
 
 	data := designSheetFormData{}
-	if h.characters != nil {
-		for _, c := range h.characters.All() {
+	if chars := h.roster(); chars != nil {
+		for _, c := range chars.All() {
 			_, isChecked := checked[c.ID]
 			data.Characters = append(data.Characters, designSheetCharacterOption{
 				ID: c.ID, Name: c.Name, Checked: isChecked,
@@ -145,10 +145,10 @@ func (h *Handler) resolveDesignSheetSeed(characterIDs []string, explicit *int64)
 	if explicit != nil {
 		return explicit
 	}
-	if len(characterIDs) != 1 || h.characters == nil {
+	if len(characterIDs) != 1 {
 		return nil
 	}
-	char := h.characters.GetCharacter(characterIDs[0])
+	char := h.roster().GetCharacter(characterIDs[0])
 	if char == nil {
 		return nil
 	}

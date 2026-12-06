@@ -3,7 +3,6 @@ package builder
 import (
 	"fmt"
 
-	"github.com/shouni/go-comic-kit/ports"
 	"github.com/shouni/go-remote-io/remoteio"
 
 	"github.com/shouni/ap-story/internal/config"
@@ -13,7 +12,7 @@ import (
 
 // buildPipeline builds the worker pipeline (pipeline.Runner) that runs the Ops operation
 // selected by the Task's command.
-func buildPipeline(cfg *config.Config, store remoteio.Store, ops *ports.Operations, formats pipeline.ScriptFormats, notifier domain.Notifier, jobStatus domain.JobStatusStore) (*pipeline.Runner, error) {
+func buildPipeline(cfg *config.Config, store remoteio.Store, ops pipeline.OperationsSource, formats pipeline.ScriptFormats, notifier domain.Notifier, jobStatus domain.JobStatusStore) (*pipeline.Runner, error) {
 	runner, err := pipeline.New(pipeline.Dependencies{
 		Ops:    ops,
 		Reader: store,

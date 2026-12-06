@@ -6,9 +6,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 
 	"github.com/shouni/gcp-kit/auth/session"
-	"github.com/shouni/go-comic-kit/ports"
+	characterkit "github.com/shouni/go-character-kit/character"
 	"github.com/shouni/go-http-kit/httpkit"
 	"github.com/shouni/go-remote-io/remoteio/gcs"
 
@@ -52,6 +53,8 @@ func BuildContainer(ctx context.Context, cfg *config.Config) (container *app.Con
 	httpClient := httpkit.New()
 
 	// 2. Characters
+	// Read once here and strictly: a roster that cannot be read stops startup. Reloading while
+	// running starts once assembly has succeeded (watchCharacters).
 	characters, charErr := adapters.LoadCharacters(ctx, store, cfg.Storage.CharactersJSONPath)
 	if charErr != nil {
 		return nil, fmt.Errorf("failed to load characters: %w", charErr)
@@ -74,16 +77,16 @@ func BuildContainer(ctx context.Context, cfg *config.Config) (container *app.Con
 	// pipelineRunner is declared as domain.Pipeline rather than the concrete *pipeline.Runner
 	// because assigning a nil pointer to an interface field makes the interface itself non-nil
 	// even though its content is nil, which would defeat the nil check on the web face.
-	var ops *ports.Operations
 	var pipelineRunner domain.Pipeline
 	if cfg.Server.Role.ServesWorker() {
-		builtOps, formats, opsErr := buildOperations(ctx, cfg, store, httpClient, characters)
+		// A source, not one set of operations: the operations are rebuilt when the roster is
+		// reloaded (rosterOperations). Since go-comic-kit v1.6.0, Operations holds no resource
+		// that needs releasing (the reference-image cache now expires on read, so its cleanup
+		// goroutine is gone), so a replaced set is simply dropped.
+		ops, formats, opsErr := buildOperations(ctx, cfg, store, httpClient, characters)
 		if opsErr != nil {
 			return nil, fmt.Errorf("failed to initialize go-comic-kit operations: %w", opsErr)
 		}
-		// Since go-comic-kit v1.6.0, Operations holds no resource that needs releasing
-		// (the reference-image cache now expires on read, so its cleanup goroutine is gone).
-		ops = builtOps
 
 		notifier, notifierErr := buildNotifier(httpClient.WithoutRetry(), cfg)
 		if notifierErr != nil {
@@ -134,7 +137,6 @@ func BuildContainer(ctx context.Context, cfg *config.Config) (container *app.Con
 	appCtx := &app.Container{
 		Config:       cfg,
 		Store:        store,
-		Ops:          ops,
 		Pipeline:     pipelineRunner,
 		TaskQueue:    taskQueue,
 		SessionStore: sessionStore,
@@ -146,5 +148,29 @@ func BuildContainer(ctx context.Context, cfg *config.Config) (container *app.Con
 		Closers:      closers,
 	}
 
+	go watchCharacters(ctx, characters, cfg.Storage)
+
 	return appCtx, nil
+}
+
+// watchCharacters reloads characters.json every CHARACTERS_RELOAD_INTERVAL until ctx (the
+// process's root context) is done.
+//
+// It lets a sheet or a character added to characters.json reach both roles without a restart
+// (the operator used to re-run both services' build triggers). A reload that cannot read or parse
+// the file keeps the last good roster and logs a warning; unlike startup it does not stop the
+// service, so one bad edit of the shared file cannot take characters away from running services.
+// Web and worker reload on their own and may disagree for up to one interval.
+//
+// Watch returns at once for the embedded roster (no path) and for an interval of 0.
+func watchCharacters(ctx context.Context, characters *characterkit.Live, cfg config.StorageConfig) {
+	path := cfg.CharactersJSONPath
+	characters.Watch(ctx, cfg.CharactersReloadInterval,
+		characterkit.OnReloadError(func(err error) {
+			slog.WarnContext(ctx, "character roster reload failed; keeping the last good roster", "path", path, "error", err)
+		}),
+		characterkit.OnReload(func(c *characterkit.Characters) {
+			slog.InfoContext(ctx, "character roster reloaded", "path", path, "characters", c.Len())
+		}),
+	)
 }
