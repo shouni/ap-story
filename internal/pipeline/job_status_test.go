@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/shouni/ap-story/internal/domain"
-	"github.com/shouni/go-job-kit/jobstatus"
+	"github.com/shouni/gcp-kit/jobstatus"
 )
 
 // fakeJobStatusStore is an in-memory job status store for tests.

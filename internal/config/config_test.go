@@ -270,6 +270,14 @@ func TestValidateEssentialConfigRequiresStorageFields(t *testing.T) {
 	}
 }
 
+func TestLoadConfigDefaultsTheFirestoreDatabase(t *testing.T) {
+	essentialConfigEnv(t)
+	cfg, err := LoadConfig()
+	require.NoError(t, err)
+	require.Equal(t, "job-status", cfg.Storage.FirestoreDatabase)
+	require.NotEqual(t, cfg.Auth.SessionDatabase, cfg.Storage.FirestoreDatabase)
+}
+
 func TestValidateEssentialConfigAllowsEmptyCharactersJSONPath(t *testing.T) {
 	essentialConfigEnv(t)
 	t.Setenv("CHARACTERS_JSON_PATH", "")

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 
 	"github.com/shouni/gcp-kit/auth/session"
+	"github.com/shouni/gcp-kit/jobstatus"
 	characterkit "github.com/shouni/go-character-kit/character"
 	"github.com/shouni/go-http-kit/httpkit"
 	"github.com/shouni/go-remote-io/remoteio/gcs"
@@ -60,10 +61,26 @@ func BuildContainer(ctx context.Context, cfg *config.Config) (container *app.Con
 		return nil, fmt.Errorf("failed to load characters: %w", charErr)
 	}
 
-	// 3. Job Status
-	// Needed regardless of role: the web process writes `queued` at enqueue time and the
-	// worker process writes the outcome.
-	jobStatus := repository.NewJobStatusRepository(cfg.Storage, store)
+	// 3. Job Status (Firestore)
+	// Needed regardless of role: the web process writes `queued` at enqueue time and lists
+	// works, the worker process writes the outcome. Artifacts stay in GCS; only the status
+	// documents live in Firestore. The factory owns the client, so it goes into Closers.
+	statusFactory, fsErr := jobstatus.New(ctx,
+		jobstatus.WithProjectID(cfg.GCP.ProjectID),
+		jobstatus.WithDatabase(cfg.Storage.FirestoreDatabase),
+	)
+	if fsErr != nil {
+		return nil, fmt.Errorf("failed to initialize the job status Firestore: %w", fsErr)
+	}
+	resources = append(resources, statusFactory)
+	closers = append(closers, statusFactory)
+	statusClient, fsErr := statusFactory.Client()
+	if fsErr != nil {
+		return nil, fmt.Errorf("failed to get the job status Firestore client: %w", fsErr)
+	}
+	// One store for the Recorder, the queued record and the repository, passed unwrapped
+	// (see repository.NewJobStatusStore).
+	jobStatus := repository.NewJobStatusStore(statusClient)
 
 	// 4. go-comic-kit Operations、Notifier、Worker Pipeline
 	// Only the worker face runs generation. Not assembling it on the web face keeps the
@@ -131,8 +148,10 @@ func BuildContainer(ctx context.Context, cfg *config.Config) (container *app.Con
 	}
 
 	// 6. History Repository
-	historyCache := repository.NewHistoryCache()
-	repo := repository.NewComicRepository(cfg.Storage, store, historyCache)
+	repo, repoErr := repository.NewComicRepository(cfg.Storage, store, jobStatus)
+	if repoErr != nil {
+		return nil, fmt.Errorf("failed to initialize the comic repository: %w", repoErr)
+	}
 
 	appCtx := &app.Container{
 		Config:       cfg,
@@ -142,7 +161,6 @@ func BuildContainer(ctx context.Context, cfg *config.Config) (container *app.Con
 		SessionStore: sessionStore,
 		Repository:   repo,
 		JobStatus:    jobStatus,
-		HistoryCache: historyCache,
 		Characters:   characters,
 		HTTPClient:   httpClient,
 		Closers:      closers,

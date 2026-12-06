@@ -7,7 +7,6 @@ import (
 
 	characterkit "github.com/shouni/go-character-kit/character"
 	"github.com/shouni/go-http-kit/httpkit"
-	"github.com/shouni/go-job-kit/cache"
 	"github.com/shouni/go-remote-io/remoteio"
 
 	"github.com/shouni/ap-story/internal/config"
@@ -31,11 +30,9 @@ type Container struct {
 	SessionStore session.Store
 	// Repository lists, reads and deletes the comic history.
 	Repository domain.ComicRepository
-	// JobStatus records and reads job progress.
+	// JobStatus records and reads job progress (Firestore, one document per job). It is the
+	// *jobstatus.Store itself, so the worker's Recorder finds its transactional Modify.
 	JobStatus domain.JobStatusStore
-	// HistoryCache is the TTL cache of history summaries used by Repository.
-	// Container holds it so that Close can stop it.
-	HistoryCache *cache.TTL[domain.ComicHistory]
 	// Characters holds the go-character-kit character definitions. They are reloaded while the
 	// service runs (CHARACTERS_RELOAD_INTERVAL), so consumers call Current once per request or job.
 	Characters *characterkit.Live
@@ -43,8 +40,7 @@ type Container struct {
 	HTTPClient httpkit.HTTPClient
 	// Closers are the resources opened during assembly; Container.Close closes them together.
 	// Close does not look at individual fields so that a new resource only needs the builder
-	// to append it. HistoryCache alone has a Close that returns no error and so does not
-	// satisfy io.Closer; it is closed separately at the end.
+	// to append it.
 	Closers []io.Closer
 }
 
@@ -60,8 +56,5 @@ func (c *Container) Close() {
 		if err := closer.Close(); err != nil {
 			slog.Error("failed to close resource", "error", err)
 		}
-	}
-	if c.HistoryCache != nil {
-		c.HistoryCache.Close()
 	}
 }

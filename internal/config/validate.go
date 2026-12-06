@@ -57,6 +57,11 @@ func (c *Config) ValidateEssentialConfig() error {
 		return fmt.Errorf("CHARACTERS_RELOAD_INTERVAL must not be negative (0 turns reloading off), got %s", c.Storage.CharactersReloadInterval)
 	}
 
+	// Set to empty, the client would open the (default) database, which no service uses.
+	if c.Storage.FirestoreDatabase == "" {
+		return fmt.Errorf("FIRESTORE_DATABASE is empty; it names the job status database (default: job-status)")
+	}
+
 	if c.Server.Role.ServesWeb() {
 		if err := c.validateWebConfig(); err != nil {
 			return err
@@ -145,6 +150,12 @@ func (c *Config) validateWebConfig() error {
 
 	if len(c.Auth.AllowedEmails) == 0 && len(c.Auth.AllowedDomains) == 0 {
 		return fmt.Errorf("no allowed email address or domain is set (the allowlist is empty)")
+	}
+
+	// A database name cannot be changed later, so sharing one between sessions and job status
+	// leaves it misnamed for one of the two uses.
+	if c.Auth.SessionDatabase == c.Storage.FirestoreDatabase {
+		return fmt.Errorf("SESSION_FIRESTORE_DATABASE ('%s') must name a different database from FIRESTORE_DATABASE", c.Auth.SessionDatabase)
 	}
 
 	return nil

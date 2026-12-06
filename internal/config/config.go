@@ -72,6 +72,13 @@ type StorageConfig struct {
 	// without a restart. 0 turns reloading off; a negative value is refused at startup. Unused
 	// when CharactersJSONPath is empty, since the embedded roster never changes.
 	CharactersReloadInterval time.Duration `env:"CHARACTERS_RELOAD_INTERVAL" envDefault:"5m"`
+	// FirestoreDatabase is the Firestore database that holds job status documents (both roles:
+	// the web side records queued and lists works, the worker records the outcome).
+	//
+	// It names a database, never a collection. The named database is shared by the fleet so that
+	// no service occupies the (default) slot, and each service has its own collection; ap-story's
+	// is a constant (repository.StatusCollection) because it is the service's identity.
+	FirestoreDatabase string `env:"FIRESTORE_DATABASE" envDefault:"job-status"`
 }
 
 // NotificationConfig is the notification configuration.
