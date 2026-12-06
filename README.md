@@ -205,7 +205,7 @@ run the go-comic-kit operation → save the state", and `render_comic` skips pan
 | `job_id` | The job's identifier. For `POST /jobs` the server mints it; for `regenerate` the URL's is used. It also decides where the artifacts go. |
 | `source_url` / `source_text` | The manuscript for `compose_comic`. Exactly one of them. |
 | `script_mode` / `style_mode` | The script mode (`.md` files in `assets/prompts/outline` and `chapter`; the file name is the mode name) and the art-style mode (`assets/prompts/styles.json`). Listed by `GET /comic-options`. |
-| `lang` | The language the dialogue is written and lettered in for `compose_comic` and `duplicate_comic`: `ja` (vertical, read right to left; the default) or `en` (horizontal, read left to right). Recorded on the work. |
+| `lang` | The language the dialogue is written and lettered in for `compose_comic` and `duplicate_comic`: `ja` (read right to left; the default — lettered vertically by the model on `model` pages, horizontally on `layout` pages) or `en` (horizontal, read left to right). Recorded on the work. |
 | `aspect_ratio` (comic) | The ratio of a `compose_comic` work's panels and pages: `3:4` / `9:16` / `1:1`. Empty means `IMAGE_ASPECT_RATIO`. Recorded on the work, so later jobs draw at the same ratio. |
 | `character_ids` (comic) | The cast of a `compose_comic` work: the only characters its script may use. Empty means the script mode's own `cast`, or every character when the mode declares none. |
 | `source_job_id` | The work `duplicate_comic` copies from. |
@@ -291,7 +291,7 @@ page) with relative widths; a tier's `height` is relative to the page's other ti
 
 go-comic-kit places every drawn panel into its slot on the page (a light center crop), frames it, and letters the dialogue
 itself: balloons with tails toward the speaker's side, thought clouds, shout bursts, narration boxes, sound effects, and a
-band along the bottom for sung lines; vertical on a Japanese page, horizontal on an English one. The panel prompts ask the
+a compact caption at the bottom centre for sung lines (white on a translucent dark veil). All text is set horizontally for now, on Japanese pages too; vertical setting is planned. The panel prompts ask the
 model, in composition terms only, for open background in the corner where reading starts (top right on a Japanese page,
 top left on an English one) and an uncluttered lower centre for sung lines, with the scene running to every edge: asked
 for a strip, the model painted a blank band into the panel. Composing a page costs no AI call, so a script edit re-letters the composed pages it touched on its own, and an
