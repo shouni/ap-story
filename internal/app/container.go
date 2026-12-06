@@ -6,7 +6,6 @@ import (
 	"log/slog"
 
 	characterkit "github.com/shouni/go-character-kit/character"
-	"github.com/shouni/go-comic-kit/ports"
 	"github.com/shouni/go-http-kit/httpkit"
 	"github.com/shouni/go-job-kit/cache"
 	"github.com/shouni/go-remote-io/remoteio"
@@ -22,9 +21,9 @@ type Container struct {
 	// I/O and Storage
 	// Store is the window for reads, writes, listings and signing. Its lifetime belongs to the factory.
 	Store remoteio.Store
-	// Every go-comic-kit operation (chapters, chapter script, design sheet, panels, pages)
-	Ops *ports.Operations
-	// Pipeline is the worker pipeline that runs the Ops operation selected by the Task's command.
+	// Pipeline is the worker pipeline that runs the go-comic-kit operation selected by the Task's
+	// command. It holds the operations itself, rebuilt when the roster is reloaded, so the
+	// Container keeps no fixed set of them.
 	Pipeline domain.Pipeline
 	// TaskQueue enqueues asynchronous jobs (Task) onto Cloud Tasks.
 	TaskQueue domain.TaskQueue
@@ -37,8 +36,9 @@ type Container struct {
 	// HistoryCache is the TTL cache of history summaries used by Repository.
 	// Container holds it so that Close can stop it.
 	HistoryCache *cache.TTL[domain.ComicHistory]
-	// Characters holds the go-character-kit character definitions.
-	Characters *characterkit.Characters
+	// Characters holds the go-character-kit character definitions. They are reloaded while the
+	// service runs (CHARACTERS_RELOAD_INTERVAL), so consumers call Current once per request or job.
+	Characters *characterkit.Live
 	// HTTPClient is the general-purpose client for outbound HTTP (go-web-reader and so on).
 	HTTPClient httpkit.HTTPClient
 	// Closers are the resources opened during assembly; Container.Close closes them together.

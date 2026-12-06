@@ -18,7 +18,9 @@ import (
 // Dependencies is the bundle of dependencies Runner needs. New checks for missing required
 // dependencies at construction, so a missing dependency is not discovered only at run time.
 type Dependencies struct {
-	Ops    *ports.Operations
+	// Ops hands out the go-comic-kit operations a run uses. It is called once per run, and the
+	// run keeps the result to the end (see OperationsSource).
+	Ops    OperationsSource
 	Reader ports.ContentReader
 	Writer remoteio.Writer
 	// Layout is the image aspect ratio and resolution. The kit does not hold them as configuration and
@@ -44,6 +46,19 @@ type Dependencies struct {
 	JobStatus domain.JobStatusStore
 }
 
+// OperationsSource returns the go-comic-kit operations for one run.
+//
+// The operations are built around one character roster (workflow.Args.Characters), and the
+// roster is reloaded while the service runs, so the builder hands out operations rebuilt for the
+// current roster. Runner calls it once at the start of a run and uses that value for every step,
+// so panel 1 and panel 12 of one job see the same characters even when a reload lands in between.
+type OperationsSource func() (*ports.Operations, error)
+
+// FixedOperations returns a source that always hands out ops.
+func FixedOperations(ops *ports.Operations) OperationsSource {
+	return func() (*ports.Operations, error) { return ops, nil }
+}
+
 // noopNotifier is the do-nothing implementation used when no Notifier is set.
 type noopNotifier struct{}
 
@@ -63,7 +78,14 @@ func New(deps Dependencies) (*Runner, error) {
 	// The batch generators (Ops.Panel.GenerateAllPanels / Ops.Page.ComposeAllPages) are called directly from steps, so if missing,
 	// fail at startup rather than in the middle of a job. workflow.New always sets them, so this
 	// only catches a hand-assembled Operations.
-	var ops = deps.Ops
+	var ops *ports.Operations
+	if deps.Ops != nil {
+		built, err := deps.Ops()
+		if err != nil {
+			return nil, fmt.Errorf("pipeline runner cannot build its operations: %w", err)
+		}
+		ops = built
+	}
 	var missing []string
 	for _, dep := range []struct {
 		name string
@@ -175,12 +197,18 @@ func (r *Runner) run(ctx context.Context, task *domain.Task) (string, error) {
 		return "", fmt.Errorf("resolve design job output dir: %w", err)
 	}
 
+	// One set of operations, and so one roster, for the whole run.
+	ops, err := r.deps.Ops()
+	if err != nil {
+		return "", fmt.Errorf("resolve operations: %w", err)
+	}
+
 	pc := &Context{
 		Task:               task,
 		OutputDir:          outputDir,
 		DesignJobOutputDir: designJobOutputDir,
 		CharacterOutputDir: domain.CharacterAssetDir(r.deps.Bucket),
-		Ops:                r.deps.Ops,
+		Ops:                ops,
 		Reader:             r.deps.Reader,
 		Writer:             r.deps.Writer,
 		Layout:             r.deps.Layout,

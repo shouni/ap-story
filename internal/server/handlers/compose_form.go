@@ -76,7 +76,7 @@ func aspectRatioOptions(selected string) []selectOption {
 
 // castOptions lists every registered character as a checkbox.
 func (h *Handler) castOptions(selected []string) []selectOption {
-	all := h.characters.All()
+	all := h.roster().All()
 	options := make([]selectOption, 0, len(all))
 	for _, char := range all {
 		options = append(options, selectOption{

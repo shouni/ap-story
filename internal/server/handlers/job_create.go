@@ -118,8 +118,9 @@ func (h *Handler) validateCast(task domain.Task) error {
 	if len(cast) == 0 {
 		cast, source = h.scriptModeCast(task.ScriptMode), "台本モードが使う"
 	}
+	chars := h.roster()
 	for _, id := range cast {
-		if h.characters.GetCharacter(id) == nil {
+		if chars.GetCharacter(id) == nil {
 			return fmt.Errorf("%sキャラクターが登録されていません: %s", source, id)
 		}
 	}

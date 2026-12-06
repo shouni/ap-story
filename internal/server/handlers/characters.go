@@ -117,7 +117,7 @@ type characterHistoryPageData struct {
 // the whole AI-generated design-sheet history (newest first).
 func (h *Handler) CharacterDesignSheets(w http.ResponseWriter, r *http.Request) {
 	characterID := chi.URLParam(r, "characterID")
-	char := h.characters.GetCharacter(characterID)
+	char := h.roster().GetCharacter(characterID)
 	if char == nil {
 		http.Error(w, "character not found", http.StatusNotFound)
 		return
@@ -140,7 +140,7 @@ func (h *Handler) CharacterDesignSheets(w http.ResponseWriter, r *http.Request) 
 // one generation record of the character (the image, and the state too for a standalone job).
 func (h *Handler) DeleteCharacterDesign(w http.ResponseWriter, r *http.Request) {
 	characterID := chi.URLParam(r, "characterID")
-	if h.characters.GetCharacter(characterID) == nil {
+	if h.roster().GetCharacter(characterID) == nil {
 		respond.Error(w, r, http.StatusNotFound, "character not found")
 		return
 	}

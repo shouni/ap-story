@@ -124,9 +124,10 @@ func completedStatus(jobID string, status *domain.JobStatus) domain.JobStatus {
 // as defined. A rewritten URL is tied to the screen's image endpoint, so for a machine
 // it would not say where the material lives.
 func (h *Handler) Characters(w http.ResponseWriter, r *http.Request) {
+	chars := h.roster()
 	if respond.WantsJSON(w, r) {
-		items := make([]characterSummaryResponse, 0, h.characters.Len())
-		for _, c := range h.characters.All() {
+		items := make([]characterSummaryResponse, 0, chars.Len())
+		for _, c := range chars.All() {
 			items = append(items, characterSummaryResponse{
 				ID:           c.ID,
 				Name:         c.Name,
@@ -137,8 +138,8 @@ func (h *Handler) Characters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := make([]characterListItem, 0, h.characters.Len())
-	for _, c := range h.characters.All() {
+	items := make([]characterListItem, 0, chars.Len())
+	for _, c := range chars.All() {
 		items = append(items, characterListItem{
 			ID:                c.ID,
 			Name:              c.Name,
@@ -155,7 +156,7 @@ func (h *Handler) Characters(w http.ResponseWriter, r *http.Request) {
 // is looking for.
 func (h *Handler) Character(w http.ResponseWriter, r *http.Request) {
 	characterID := chi.URLParam(r, "characterID")
-	char := h.characters.GetCharacter(characterID)
+	char := h.roster().GetCharacter(characterID)
 	if char == nil {
 		respond.Error(w, r, http.StatusNotFound, "character not found")
 		return

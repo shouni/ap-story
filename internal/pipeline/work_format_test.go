@@ -21,7 +21,7 @@ func (f fixedFormats) ScriptFormat(mode string) ScriptFormat { return f[mode] }
 func formatRunner(t *testing.T, store *memStore, outline *fakeOutline, chapter *fakeChapterScript, panel *fakePanel, page *fakePage) *Runner {
 	t.Helper()
 	r, err := New(Dependencies{
-		Ops:    fullOps(outline, chapter, &fakeDesignSheet{}, panel, page),
+		Ops:    FixedOperations(fullOps(outline, chapter, &fakeDesignSheet{}, panel, page)),
 		Reader: store,
 		Writer: store,
 		Copier: store,
