@@ -1,6 +1,9 @@
 package domain
 
 import (
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -195,5 +198,63 @@ func TestComposeComicTaskNameIgnoresSubmissionTime(t *testing.T) {
 
 	if first.TaskName() != retried.TaskName() {
 		t.Errorf("a resend of the same job became a different task: %q vs %q", first.TaskName(), retried.TaskName())
+	}
+}
+
+func TestComposeKeyframesValidation(t *testing.T) {
+	t.Parallel()
+	jobID, err := NewJobID()
+	if err != nil {
+		t.Fatalf("NewJobID: %v", err)
+	}
+	cut := func(id string) KeyframeCut { return KeyframeCut{ID: id, VisualAnchor: "a still"} }
+	tooMany := make([]KeyframeCut, MaxKeyframeCuts+1)
+	for i := range tooMany {
+		tooMany[i] = cut(fmt.Sprintf("c%02d", i))
+	}
+	for name, tc := range map[string]struct {
+		cuts  []KeyframeCut
+		ratio string
+		ok    bool
+	}{
+		"one cut":          {cuts: []KeyframeCut{cut("a")}, ok: true},
+		"at the cap":       {cuts: tooMany[:MaxKeyframeCuts], ratio: "9:16", ok: true},
+		"landscape":        {cuts: []KeyframeCut{cut("a")}, ratio: "16:9", ok: true},
+		"no cuts":          {},
+		"over the cap":     {cuts: tooMany},
+		"blank ID":         {cuts: []KeyframeCut{cut(" ")}},
+		"duplicate ID":     {cuts: []KeyframeCut{cut("a"), cut("a")}},
+		"over-long ID":     {cuts: []KeyframeCut{cut(strings.Repeat("x", 65))}},
+		"no anchor":        {cuts: []KeyframeCut{{ID: "a"}}},
+		"unsupported size": {cuts: []KeyframeCut{cut("a")}, ratio: "2:1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			task := Task{Command: TaskCommandComposeKeyframes, JobID: jobID, Cuts: tc.cuts, AspectRatio: tc.ratio}
+			if err := task.ValidateSubmission(); (err == nil) != tc.ok {
+				t.Errorf("ValidateSubmission() = %v, want ok=%v", err, tc.ok)
+			}
+		})
+	}
+}
+
+// A comic keeps refusing 16:9; only keyframes take it.
+func TestComicsStillRefuseLandscape(t *testing.T) {
+	t.Parallel()
+	jobID, _ := NewJobID()
+	task := Task{Command: TaskCommandComposeComic, JobID: jobID, SourceText: "x", AspectRatio: "16:9"}
+	if err := task.ValidateSubmission(); err == nil {
+		t.Error("a 16:9 comic was accepted")
+	}
+}
+
+func TestKeyframeJobsHaveTheirOwnKind(t *testing.T) {
+	t.Parallel()
+	status := NewJobStatus(Task{Command: TaskCommandComposeKeyframes, JobID: "job", Title: " Night drive ", StyleMode: "cel"}, JobStateQueued)
+	if status.Kind != JobKindKeyframes || status.Title != "Night drive" || status.StyleMode != "cel" {
+		t.Errorf("status = %+v, want kind keyframes with the title and style", status)
+	}
+	if !slices.Contains(ListableJobKinds(), JobKindKeyframes) || slices.Contains(ListableJobKinds(), JobKindDesignSheet) {
+		t.Errorf("ListableJobKinds() = %v, want comic and keyframes only", ListableJobKinds())
 	}
 }

@@ -109,6 +109,7 @@ func newTestHandlerWithJobStatus(t *testing.T, q *fakeTaskQueue, status domain.J
 
 type fakeComicRepository struct {
 	historyPage         domain.ComicHistoryPage
+	listedKind          domain.JobKind
 	listErr             error
 	states              map[string]*kitcomic.MangaState
 	getErr              error
@@ -137,7 +138,8 @@ func (f *fakeComicRepository) DeleteCharacterDesign(_ context.Context, character
 	return nil
 }
 
-func (f *fakeComicRepository) ListHistoryPage(_ context.Context, _ int, _ int) (domain.ComicHistoryPage, error) {
+func (f *fakeComicRepository) ListHistoryPage(_ context.Context, kind domain.JobKind, _ int, _ int) (domain.ComicHistoryPage, error) {
+	f.listedKind = kind
 	return f.historyPage, f.listErr
 }
 

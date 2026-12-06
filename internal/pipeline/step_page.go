@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"fmt"
+	"log/slog"
 )
 
 // AllPagesStep composes every page of pc.Manga. It is used by compose_comic's batch generation.
@@ -19,6 +20,11 @@ func (AllPagesStep) Name() string { return "pages" }
 func (s AllPagesStep) Execute(ctx context.Context, pc *Context) error {
 	if pc.Manga == nil {
 		return fmt.Errorf("pages: manga state is nil")
+	}
+	if pc.Manga.IsKeyframes() {
+		// A keyframe set has no pages, so render_comic on one fills in the missing panels only.
+		slog.InfoContext(ctx, "keyframe state has no pages, skipping page composition")
+		return nil
 	}
 
 	manga, err := pc.Ops.Page.ComposeAllPages(ctx, pc.Manga, pc.batchOptions(pc.Layout.PageImageSize, s.SkipGenerated))

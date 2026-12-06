@@ -50,8 +50,14 @@ func (h *Handler) JobDuplicate(w http.ResponseWriter, r *http.Request) {
 	}
 	// Refuse a source that is not there before minting anything: the worker would fail the same
 	// way, but it would leave a failed job with a new ID behind.
-	if _, err := h.repository.GetState(r.Context(), sourceID); err != nil {
+	source, err := h.repository.GetState(r.Context(), sourceID)
+	if err != nil {
 		writeStateError(w, r, sourceID, err)
+		return
+	}
+	// A copy exists to letter the pages in another language; keyframes carry no text and no pages.
+	if source.IsKeyframes() {
+		respond.ErrorJSON(w, r, http.StatusBadRequest, "キーフレームには文字もページもないため複製できません")
 		return
 	}
 

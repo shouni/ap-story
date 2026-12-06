@@ -40,6 +40,12 @@ const (
 	// every language and only the pages have to be composed again: translate the copy's script
 	// with PUT /jobs/{jobID}/script, then run render_comic, which skips the panels.
 	TaskCommandDuplicateComic TaskCommand = "duplicate_comic"
+	// TaskCommandComposeKeyframes draws one standalone still per cut of a caller's cut list
+	// (Cuts): go-comic-kit imports the list as a keyframe state, then every panel is generated.
+	// There is no script and never a page. It exists for a downstream video pipeline that needs
+	// a clean start image per cut. A panel that came out wrong is redone with regenerate_panel,
+	// and render_comic fills in panels a failed run left out (pages are skipped for keyframes).
+	TaskCommandComposeKeyframes TaskCommand = "compose_keyframes"
 )
 
 // Languages a work's page text can be drawn in. The empty string means LangJapanese: works
@@ -98,14 +104,22 @@ type Task struct {
 	// SourceJobID is the work duplicate_comic copies from.
 	SourceJobID string `json:"source_job_id,omitempty"`
 
-	// --- generate_design_sheet, compose_comic ---
+	// --- compose_keyframes ---
+	// Title names the set of keyframes (recorded as the state's title).
+	Title string `json:"title,omitempty"`
+	// Cuts are the cut list, in order (at most MaxKeyframeCuts).
+	Cuts []KeyframeCut `json:"cuts,omitempty"`
+
+	// --- generate_design_sheet, compose_comic, compose_keyframes ---
 	// CharacterIDs are the sheet's subjects for generate_design_sheet. For compose_comic they are
 	// the work's cast: the only characters the script may use. Empty there means the script
-	// mode's own cast, or everyone when the mode declares none.
+	// mode's own cast, or everyone when the mode declares none. For compose_keyframes they are
+	// the cast the cuts may draw with a reference; empty means everyone.
 	CharacterIDs []string `json:"character_ids,omitempty"`
 	// AspectRatio is the sheet's ratio for generate_design_sheet. For compose_comic it is the
 	// ratio of the work's panels and pages, recorded in the state; empty means the deployment's
-	// default (IMAGE_ASPECT_RATIO).
+	// default (IMAGE_ASPECT_RATIO). For compose_keyframes it is one of KeyframeAspectRatios;
+	// empty means DefaultKeyframeAspectRatio.
 	AspectRatio string `json:"aspect_ratio,omitempty"`
 	Layout      string `json:"layout,omitempty"`
 	// ReferenceURLOverride / VisualCuesOverride are one-off overrides applied only when a single
@@ -191,6 +205,11 @@ func (t Task) ValidateSubmission() error {
 			return fmt.Errorf("source_job_id must differ from job_id: a work cannot be copied onto itself")
 		}
 		return validateLang(t.Lang)
+	case TaskCommandComposeKeyframes:
+		if err := validateKeyframeCuts(t.Cuts); err != nil {
+			return err
+		}
+		return validateKeyframeAspectRatio(t.AspectRatio)
 	default:
 		return fmt.Errorf("unsupported command: %s", t.Command)
 	}

@@ -10,7 +10,9 @@ import (
 
 // detailPanel is the display data of one panel on the detail page.
 type detailPanel struct {
-	ID        string
+	ID string
+	// SourceID is the caller's cut ID of a keyframe (empty for a comic panel).
+	SourceID  string
 	Shot      string
 	ImageURL  string
 	Dialogues []string
@@ -54,7 +56,10 @@ type historyDetailData struct {
 	AspectRatio string
 	Cast        []string
 	// OtherLang is the language a copy of this work would be lettered in.
-	OtherLang    string
+	OtherLang string
+	// Keyframes says the job is a set of keyframes (compose_keyframes): no pages, no script to
+	// regenerate or proofread, no language edition. The page hides those actions.
+	Keyframes    bool
 	Chapters     []detailChapter
 	Pages        []detailPage
 	DesignSheets []detailDesignSheet
@@ -90,6 +95,7 @@ func (h *Handler) buildDetailData(jobID string, state *kitcomic.MangaState) hist
 		OtherLang:   domain.LangEnglish,
 		AspectRatio: state.AspectRatio,
 		Cast:        state.Cast,
+		Keyframes:   state.IsKeyframes(),
 	}
 	if state.Lang == domain.LangEnglish {
 		data.Lang, data.OtherLang = domain.LangEnglish, domain.LangJapanese
@@ -100,7 +106,7 @@ func (h *Handler) buildDetailData(jobID string, state *kitcomic.MangaState) hist
 
 	panelsByChapter := make(map[string][]detailPanel, len(state.Chapters))
 	for _, p := range state.Panels {
-		dp := detailPanel{ID: p.ID, Shot: p.Shot}
+		dp := detailPanel{ID: p.ID, SourceID: p.SourceID, Shot: p.Shot}
 		if p.Generation != nil {
 			dp.ImageURL = h.comicImageWebPath(jobID, p.Generation.ImageURL)
 		}
@@ -157,6 +163,7 @@ func (h *Handler) buildDetailData(jobID string, state *kitcomic.MangaState) hist
 // Pages can be narrowed by chapter because Repaginate splits pages at chapter boundaries (never mixing two
 // chapters on one page). go-comic-kit's PagesForChapter relies on the same premise.
 func pendingImages(state *kitcomic.MangaState, chapterID string) (panels, pages bool) {
+	keyframes := state.IsKeyframes()
 	targetPages := map[int]struct{}{}
 	for i := range state.Panels {
 		if chapterID != "" && state.Panels[i].ChapterID != chapterID {
@@ -166,6 +173,9 @@ func pendingImages(state *kitcomic.MangaState, chapterID string) (panels, pages 
 		if state.Panels[i].Generation == nil {
 			panels = true
 		}
+	}
+	if keyframes {
+		return panels, false // a keyframe set has no pages to compose
 	}
 	for page := range targetPages {
 		artifact := state.PageArtifactByNumber(page)
@@ -188,6 +198,9 @@ func imageProgress(state *kitcomic.MangaState) (pending, generated bool) {
 		} else {
 			generated = true
 		}
+	}
+	if state.IsKeyframes() {
+		return pending, generated // a keyframe set has no pages to compose
 	}
 	for page := range pageCount {
 		artifact := state.PageArtifactByNumber(page)

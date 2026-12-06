@@ -165,6 +165,15 @@ type Context struct {
 	Services
 }
 
+// panelImageSize returns the resolution panels of this work are drawn at. A keyframe is a
+// finished image on its own, not a part composited into a page, so it is drawn at the page size.
+func (pc *Context) panelImageSize() string {
+	if pc.Manga.IsKeyframes() {
+		return pc.Layout.PageImageSize
+	}
+	return pc.Layout.PanelImageSize
+}
+
 // imageOptions returns the options of one panel or page generation in this run, at the given
 // resolution. Panels and pages differ only in their size; everything else (the Task's seed and
 // edit instructions, the work's model, ratio and style) is the same rule for both.

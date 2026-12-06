@@ -21,6 +21,25 @@ Draw a single manga panel following the scene direction, with these rules:
 - Anatomical correctness is critical: draw every hand with exactly five fingers and correct limb proportions.
 - Render absolutely no text, speech bubbles, sound effects lettering, or logos — dialogue is composited separately.`
 
+	// keyframeSystemPrompt replaces panelSystemPrompt for a keyframe (MangaState.Purpose
+	// "keyframes"): one standalone still per cut, used as the start frame of a video clip. It
+	// keeps every identity and anatomy rule of a panel and drops the idea of a panel: the image
+	// is the whole frame, so a border, gutters or manga framing would end up in the video, and
+	// any lettering (signs included) would be animated as garbled text.
+	keyframeSystemPrompt = `You are a professional illustrator drawing a single cinematic keyframe: one standalone still that fills the entire frame.
+Draw it following the scene direction, with these rules:
+- Attached reference images correspond to [Subject N] in the prompt, in the same order. Strictly preserve each subject's identity from its reference image: hairstyle, hair color, eye color, outfit, and accessories. Never mix identities between subjects.
+- Translate each subject's stated emotion and action into expression, gaze, and pose. Place subjects according to their stated positions.
+- Anatomical correctness is critical: draw every hand with exactly five fingers and correct limb proportions.
+- The image is full-bleed: no panel border, no frame lines, no gutters, no inset panels, no manga page or comic panel framing.
+- Render absolutely no text of any kind: no speech bubbles, captions, subtitles, signage, letters, numbers, or logos, not even on signs, screens or clothing in the background.`
+
+	// keyframeNegativeAddition is added to the panel negative prompt for a keyframe: the framing
+	// and lettering a comic panel may carry and a video start frame must not. A word the chosen
+	// style itself asks for (manga_mono's screentone) is left out (keyframeNegative), for the
+	// same reason the shared negative prompt carries no style words.
+	keyframeNegativeAddition = "panel border, frame, gutter, comic panel layout, multiple panels, manga page, screentone, halftone dots, caption, subtitles, signage, sign text, logo"
+
 	// panelNegativePrompt is the negative prompt listing what panel images should not contain.
 	// Besides excluding speech bubbles and text, it covers broken hands and fingers.
 	//
@@ -63,8 +82,17 @@ func (p PanelPrompt) BuildPanel(data *ports.PanelPromptData) (string, string, st
 		return "", "", "", err
 	}
 
+	keyframe := data.Purpose == comic.PurposeKeyframes
 	var sb strings.Builder
-	sb.WriteString("Manga panel illustration.")
+	if keyframe {
+		sb.WriteString("Cinematic keyframe still, full-bleed")
+		if data.AspectRatio != "" {
+			fmt.Fprintf(&sb, " %s frame", data.AspectRatio)
+		}
+		sb.WriteString(".")
+	} else {
+		sb.WriteString("Manga panel illustration.")
+	}
 	if data.Panel.Shot != "" {
 		fmt.Fprintf(&sb, " Shot: %s.", data.Panel.Shot)
 	}
@@ -105,6 +133,10 @@ func (p PanelPrompt) BuildPanel(data *ports.PanelPromptData) (string, string, st
 		}
 		sb.WriteString("\nStyle: ")
 		sb.WriteString(styleSuffix)
+	}
+	if keyframe {
+		sb.WriteString("\nNo panel border, no text, no signage, no letters.")
+		return keyframeSystemPrompt, sb.String(), keyframeNegative(negative, styleSuffix), nil
 	}
 	sb.WriteString("\nNo speech bubbles, no text.")
 
@@ -206,4 +238,17 @@ func backgroundExtraDesc(pc *comic.PanelCharacter) string {
 		desc += " (" + pc.Action + ")"
 	}
 	return desc
+}
+
+// keyframeNegative returns the negative prompt of a keyframe: the panel's, plus the framing and
+// lettering words of keyframeNegativeAddition that the style does not ask for.
+func keyframeNegative(negative, styleSuffix string) string {
+	style := strings.ToLower(styleSuffix)
+	words := []string{negative}
+	for _, word := range strings.Split(keyframeNegativeAddition, ", ") {
+		if !strings.Contains(style, word) {
+			words = append(words, word)
+		}
+	}
+	return strings.Join(words, ", ")
 }

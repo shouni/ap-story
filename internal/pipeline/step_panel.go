@@ -23,7 +23,7 @@ func (s AllPanelsStep) Execute(ctx context.Context, pc *Context) error {
 
 	// With a chapter given, only that chapter is generated (batchOptions carries Task.ChapterID).
 	// Images are the most expensive stage, so the unit of checking can match the script's.
-	manga, err := pc.Ops.Panel.GenerateAllPanels(ctx, pc.Manga, pc.batchOptions(pc.Layout.PanelImageSize, s.SkipGenerated))
+	manga, err := pc.Ops.Panel.GenerateAllPanels(ctx, pc.Manga, pc.batchOptions(pc.panelImageSize(), s.SkipGenerated))
 	// Even when part of a batch fails, it returns the state recording the successes along with the error.
 	// Unless it is received on error too, generated images are left in GCS with no reference from
 	// the state (Runner.savePartialResults saves it).
@@ -45,7 +45,7 @@ func (SinglePanelStep) Name() string { return "panel" }
 
 // Execute generates or regenerates only the panel in Task.PanelID.
 func (SinglePanelStep) Execute(ctx context.Context, pc *Context) error {
-	manga, err := pc.Ops.Panel.GeneratePanel(ctx, pc.Manga, pc.Task.PanelID, pc.imageOptions(pc.Layout.PanelImageSize))
+	manga, err := pc.Ops.Panel.GeneratePanel(ctx, pc.Manga, pc.Task.PanelID, pc.imageOptions(pc.panelImageSize()))
 	if err != nil {
 		return fmt.Errorf("panel: panel %q: %w", pc.Task.PanelID, err)
 	}

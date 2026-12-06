@@ -40,8 +40,9 @@ type TaskQueue interface {
 // The details (GetState) return go-comic-kit's MangaState as is. ap-story has no domain type
 // of its own corresponding to MusicRecipe, because the state itself is a complete representation.
 type ComicRepository interface {
-	// ListHistoryPage returns one page of works, newest first (a Firestore query plus a count).
-	ListHistoryPage(ctx context.Context, page int, perPage int) (ComicHistoryPage, error)
+	// ListHistoryPage returns one page of jobs of one kind (JobKindComic when empty), newest
+	// first (a Firestore query plus a count).
+	ListHistoryPage(ctx context.Context, kind JobKind, page int, perPage int) (ComicHistoryPage, error)
 	// LatestHistory returns the newest limit works without counting them, for screens that
 	// show an excerpt and no pager.
 	LatestHistory(ctx context.Context, limit int) ([]ComicHistory, error)
