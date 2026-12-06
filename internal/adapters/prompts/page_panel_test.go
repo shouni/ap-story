@@ -547,17 +547,29 @@ func TestPanelPromptKeepsRoomForLetteringOnlyOnLaidOutPages(t *testing.T) {
 		return user
 	}
 	model := build("", "ja")
-	if model != build(comic.PageCompositionModel, "ja") || strings.Contains(model, "Lettering is added") {
+	if model != build(comic.PageCompositionModel, "ja") || strings.Contains(model, "afterwards") || strings.Contains(model, "every edge") {
 		t.Errorf("a model-composed panel's prompt changed:\n%s", model)
 	}
 	ja := build(comic.PageCompositionLayout, "ja")
-	for _, want := range []string{"top-right area", "room for 2 speech balloons or captions", "bottom strip"} {
+	for _, want := range []string{"top-right part of the frame", "2 short lines of dialogue", "lower centre of the frame uncluttered", "continues to every edge", "never draw an empty band, box"} {
 		if !strings.Contains(ja, want) {
 			t.Errorf("ja layout prompt lacks %q:\n%s", want, ja)
 		}
 	}
-	if en := build(comic.PageCompositionLayout, "en"); !strings.Contains(en, "top-left area") {
+	// Asked for a strip or room where a band or balloons go, the model painted a white band
+	// with a border line into the panel. Only composition may be asked for.
+	for _, banned := range []string{"strip of the image", "band goes", "caption band", "room for", "area calm"} {
+		if strings.Contains(ja, banned) {
+			t.Errorf("ja layout prompt says %q, which reads as drawing a blank area:\n%s", banned, ja)
+		}
+	}
+	if en := build(comic.PageCompositionLayout, "en"); !strings.Contains(en, "top-left part of the frame") {
 		t.Errorf("en layout prompt does not start at the top left:\n%s", en)
+	}
+	// A panel with no lines asks for no room at all.
+	panel.Dialogues = nil
+	if quiet := build(comic.PageCompositionLayout, "ja"); quiet != build("", "ja") {
+		t.Errorf("a silent laid-out panel's prompt differs from the model-composed one:\n%s", quiet)
 	}
 }
 

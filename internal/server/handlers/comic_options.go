@@ -58,12 +58,14 @@ type comicModeOption struct {
 	UseWhen   string `json:"use_when,omitempty"`
 	Avoids    string `json:"avoids,omitempty"`
 	Category  string `json:"category,omitempty"`
-	// Cast / MaxChapters / MaxPanels are a script mode's format: who its works may use and how
+	// Cast / MaxChapters / MaxPanels / MaxPanelsPerPage are a script mode's format: who its works may use and how
 	// long they run. Absent means no limit of its own. A caller reads them to know that a mode
 	// makes a one-page work before submitting to it.
 	Cast        []string `json:"cast,omitempty"`
 	MaxChapters int      `json:"max_chapters,omitempty"`
 	MaxPanels   int      `json:"max_panels,omitempty"`
+	// MaxPanelsPerPage is the mode's page limit when it has its own.
+	MaxPanelsPerPage int `json:"max_panels_per_page,omitempty"`
 }
 
 // ComicOptions handles GET /comic-options and returns the modes and models
@@ -106,6 +108,8 @@ func comicModeOptions(modes []prompts.ModeInfo) []comicModeOption {
 			Cast:        mode.Cast,
 			MaxChapters: mode.MaxChapters,
 			MaxPanels:   mode.MaxPanels,
+
+			MaxPanelsPerPage: mode.MaxPanelsPerPage,
 		})
 	}
 	return options

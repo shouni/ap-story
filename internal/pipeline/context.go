@@ -46,6 +46,8 @@ type ScriptFormat struct {
 	Cast        []string
 	MaxChapters int
 	MaxPanels   int
+	// MaxPanelsPerPage is the page limit of the mode's works; 0 is the deployment's.
+	MaxPanelsPerPage int
 }
 
 // ScriptFormats resolves a script mode name into its format. The empty name is the default mode.
@@ -94,6 +96,15 @@ func (pc *Context) maxPanels() int {
 		return 0
 	}
 	return pc.scriptFormat(pc.Manga.ScriptMode).MaxPanels
+}
+
+// maxPanelsPerPage returns the page limit of this work, from the script mode the state records,
+// so every chapter of a work is paginated alike (the kit paginates the whole work at once).
+func (pc *Context) maxPanelsPerPage() int {
+	if pc.Manga == nil {
+		return 0
+	}
+	return pc.scriptFormat(pc.Manga.ScriptMode).MaxPanelsPerPage
 }
 
 // aspectRatio returns the ratio this work's images are generated at: the state's record,

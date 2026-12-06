@@ -28,7 +28,7 @@ func formatRunner(t *testing.T, store *memStore, outline *fakeOutline, chapter *
 		Bucket: "test-bucket",
 		Layout: ImageLayout{AspectRatio: "3:4"},
 		Formats: fixedFormats{
-			"song_story": {MaxChapters: 1, MaxPanels: 6},
+			"song_story": {MaxChapters: 1, MaxPanels: 8, MaxPanelsPerPage: 8},
 			"cast_mode":  {Cast: []string{"zundamon", "metan"}},
 		},
 	})
@@ -60,8 +60,9 @@ func TestComposeComicCarriesTheWorkFormat(t *testing.T) {
 	if !slices.Equal(req.CharacterIDs, []string{"singer"}) || req.Lang != "en" || req.AspectRatio != "9:16" {
 		t.Errorf("outline request = cast %v, lang %q, ratio %q; want the Task's choices", req.CharacterIDs, req.Lang, req.AspectRatio)
 	}
-	if chapter.lastOpts.MaxPanels != 6 {
-		t.Errorf("chapter MaxPanels = %d, want the mode's 6", chapter.lastOpts.MaxPanels)
+	if chapter.lastOpts.MaxPanels != 8 || chapter.lastOpts.MaxPanelsPerPage != 8 {
+		t.Errorf("chapter MaxPanels / MaxPanelsPerPage = %d / %d, want the mode's 8 / 8",
+			chapter.lastOpts.MaxPanels, chapter.lastOpts.MaxPanelsPerPage)
 	}
 	if panel.lastBatchOpts.AspectRatio != "9:16" || page.lastBatchOpts.AspectRatio != "9:16" {
 		t.Errorf("image ratio = panels %q, pages %q; want the work's 9:16, not the deployment's",
@@ -114,8 +115,9 @@ func TestLaterJobsReadTheFormatFromTheState(t *testing.T) {
 			t.Fatalf("%s failed: %v", task.Command, err)
 		}
 	}
-	if chapter.lastOpts.MaxPanels != 6 {
-		t.Errorf("remade chapter MaxPanels = %d, want 6 from the recorded mode", chapter.lastOpts.MaxPanels)
+	if chapter.lastOpts.MaxPanels != 8 || chapter.lastOpts.MaxPanelsPerPage != 8 {
+		t.Errorf("remade chapter MaxPanels / MaxPanelsPerPage = %d / %d, want 8 / 8 from the recorded mode",
+			chapter.lastOpts.MaxPanels, chapter.lastOpts.MaxPanelsPerPage)
 	}
 	if panel.lastOpts.AspectRatio != "1:1" || page.lastOpts.AspectRatio != "1:1" {
 		t.Errorf("ratio = panel %q, page %q; want the state's 1:1", panel.lastOpts.AspectRatio, page.lastOpts.AspectRatio)
