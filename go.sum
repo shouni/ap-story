@@ -137,8 +137,8 @@ github.com/shouni/genai-kit v1.10.0 h1:ib9jI5jmyh48t8txG+GhoUUh8Klgm5SOnxuX0UUQM
 github.com/shouni/genai-kit v1.10.0/go.mod h1:BM5GntUsFGJQyfNbQyxprs/oljdDJ8C+9p+tkIDBUsQ=
 github.com/shouni/go-character-kit v1.6.1 h1:HYsLXeMluAazZGuK4HhPkUoX8wNZGbORKEzpBdu4z+Y=
 github.com/shouni/go-character-kit v1.6.1/go.mod h1:y0xe3U+Jk1zF4t1+KbxQ/ADgbMbzcDyhfj47NRSOpYE=
-github.com/shouni/go-comic-kit v1.12.3 h1:XEwXVchmzd0TxgxXeLPR/m54t0DpcfD3p9XlJmns6MY=
-github.com/shouni/go-comic-kit v1.12.3/go.mod h1:G0H9bDQLSFqL9W9oYwWj1+d8wQeVZ6aVBXozHdvyZTU=
+github.com/shouni/go-comic-kit v1.13.0 h1:JoE65fymSrwKuqnD4hhWBN3ygY33n+1M9imtR8ncDXc=
+github.com/shouni/go-comic-kit v1.13.0/go.mod h1:CHa2Tq/cugFP4eAdG3u8gDpxoA5PLEVOHBlw2ldka70=
 github.com/shouni/go-http-kit v1.13.6 h1:DfUe2EAXcUxubQFXi4RGPRFFlNNG70W4wZW9GBTXkAs=
 github.com/shouni/go-http-kit v1.13.6/go.mod h1:iHzqWF/Cms+WnK8z42NYZudaReCZxzqcj0YbJV0Xgpg=
 github.com/shouni/go-notify v1.6.6 h1:x2f4te+/wHfWGBKT44UWo6i2NcKiem8tt+9dNm2o31E=
