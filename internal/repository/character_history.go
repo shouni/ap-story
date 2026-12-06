@@ -17,10 +17,7 @@ import (
 // comic_state.json. Job IDs (e.g. "c20260718-113045-1a2b3c4d") include the creation time,
 // so a descending string sort is newest first as is.
 func (r *ComicRepository) ListCharacterDesignHistory(ctx context.Context, characterID string) ([]domain.CharacterDesignHistoryItem, error) {
-	listURI, err := asset.CharacterDesignPrefix(remoteio.BuildURI(remoteio.SchemeGCS, r.bucket, ""), characterID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to build the listing path for character images: %w", err)
-	}
+	listURI := asset.CharacterDesignLocation(remoteio.BuildURI(remoteio.SchemeGCS, r.bucket, ""), characterID)
 
 	var items []domain.CharacterDesignHistoryItem
 	for entry, err := range r.store.List(ctx, listURI) {

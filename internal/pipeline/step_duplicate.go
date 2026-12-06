@@ -50,11 +50,7 @@ func (DuplicateStateStep) Execute(ctx context.Context, pc *Context) error {
 	if err != nil {
 		return fmt.Errorf("duplicate: resolve source dir: %w", err)
 	}
-	statePath, err := asset.StatePath(sourceDir)
-	if err != nil {
-		return fmt.Errorf("duplicate: %w", err)
-	}
-	manga, err := store.Load(ctx, pc.Reader, statePath)
+	manga, err := store.Load(ctx, pc.Reader, asset.StateLocation(sourceDir))
 	if err != nil {
 		return fmt.Errorf("duplicate: load source %q: %w", pc.Task.SourceJobID, err)
 	}
@@ -92,10 +88,7 @@ func copyPanelImage(ctx context.Context, pc *Context, panel *comic.Panel) error 
 		return nil
 	}
 	src := panel.Generation.ImageURL
-	dst, err := asset.PanelImagePath(pc.OutputDir, panel.ID, path.Ext(src))
-	if err != nil {
-		return fmt.Errorf("duplicate: panel %q: %w", panel.ID, err)
-	}
+	dst := asset.PanelImageLocation(pc.OutputDir, panel.ID, path.Ext(src))
 	if err := pc.Copier.Copy(ctx, src, dst); err != nil {
 		return fmt.Errorf("duplicate: copy panel %q: %w", panel.ID, err)
 	}
