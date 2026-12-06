@@ -80,7 +80,9 @@ func (h *Handler) JobRegenerate(w http.ResponseWriter, r *http.Request) {
 // worker, as before this check existed. It writes the response and returns false when the
 // command is refused.
 func (h *Handler) commandFitsTheWork(w http.ResponseWriter, r *http.Request, task domain.Task) bool {
-	if task.Command != domain.TaskCommandRegeneratePage && task.Command != domain.TaskCommandRegenerateChapterScript {
+	switch task.Command {
+	case domain.TaskCommandRegeneratePage, domain.TaskCommandRegenerateChapterScript, domain.TaskCommandReletterPages:
+	default:
 		return true
 	}
 	state, err := h.repository.GetState(r.Context(), task.JobID)
@@ -93,6 +95,11 @@ func (h *Handler) commandFitsTheWork(w http.ResponseWriter, r *http.Request, tas
 	}
 	if state.IsKeyframes() {
 		respond.ErrorJSON(w, r, http.StatusBadRequest, fmt.Sprintf("キーフレームにはページも台本もないため %s は使えません（コマは regenerate_panel で作り直してください）", task.Command))
+		return false
+	}
+	if task.Command == domain.TaskCommandReletterPages && !state.LaysOutPages() {
+		// On a model-composed work every page would be an image generation.
+		respond.ErrorJSON(w, r, http.StatusBadRequest, "reletter_pages はページをコードで組む作品（page_composition: layout）だけで使えます（ほかの作品は regenerate_page で合成し直してください）")
 		return false
 	}
 	if state.IsProvidedScript() && task.Command == domain.TaskCommandRegenerateChapterScript {

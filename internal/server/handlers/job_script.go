@@ -3,10 +3,13 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	characterkit "github.com/shouni/go-character-kit/character"
+	kitcomic "github.com/shouni/go-comic-kit/comic"
 
 	"github.com/shouni/ap-story/internal/domain"
 
@@ -93,7 +96,49 @@ func (h *Handler) JobScriptUpdate(w http.ResponseWriter, r *http.Request) {
 		JobID:        jobID,
 		ScriptChange: change,
 		Script:       after,
+		Relettering:  h.reletterAfterEdit(r, jobID, state, change),
 	})
+}
+
+// relettering reports the re-lettering a script edit started on a work laid out in code.
+type relettering struct {
+	// Pages are the composed pages being lettered again (reletter_pages, queued on the work's
+	// job ID; poll GET /jobs/{jobID}).
+	Pages []int `json:"pages"`
+	// Error is set when the job could not be queued; the script is saved either way, and
+	// reletter_pages can be sent through POST /jobs/{jobID}/regenerate.
+	Error string `json:"error,omitempty"`
+}
+
+// reletterAfterEdit queues reletter_pages for the composed pages an edit changed, on a work
+// whose pages are laid out in code. There it costs no image generation, so the edit reaches
+// the pages without anyone asking; on a model-composed work each page is a paid generation and
+// stays the caller's call (affected_pages). Returns nil when nothing was started.
+func (h *Handler) reletterAfterEdit(r *http.Request, jobID string, state *kitcomic.MangaState, change domain.ScriptChange) *relettering {
+	if !state.LaysOutPages() || change.ChangedLines == 0 {
+		return nil
+	}
+	var pages []int
+	for _, page := range change.AffectedPages {
+		if artifact := state.PageArtifactByNumber(page); artifact != nil && artifact.Generation != nil {
+			pages = append(pages, page)
+		}
+	}
+	if len(pages) == 0 {
+		return nil
+	}
+	task := domain.Task{
+		Command:   domain.TaskCommandReletterPages,
+		JobID:     jobID,
+		CreatedAt: time.Now().UTC(),
+		Pages:     pages,
+	}
+	h.recordQueuedStatus(r, task)
+	if err := h.taskQueue.Enqueue(r.Context(), task); err != nil {
+		slog.ErrorContext(r.Context(), "failed to queue relettering after a script edit", "job_id", jobID, "pages", pages, "error", err)
+		return &relettering{Pages: pages, Error: "再写植ジョブを投入できませんでした（POST /jobs/{jobID}/regenerate で reletter_pages を送り直してください）"}
+	}
+	return &relettering{Pages: pages}
 }
 
 // scriptUpdateResponse is the result of a script update.
@@ -103,6 +148,8 @@ type scriptUpdateResponse struct {
 	// Script is the script after saving. Normalisation such as removing empty lines applies, so it
 	// is not necessarily identical to what was sent.
 	Script domain.ScriptDraft `json:"script"`
+	// Relettering is set when the edit queued reletter_pages (a work laid out in code).
+	Relettering *relettering `json:"relettering,omitempty"`
 }
 
 // knownSpeaker reports whether a speaker ID is a registered character in chars. It takes one

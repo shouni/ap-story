@@ -11,6 +11,7 @@ import (
 	"github.com/shouni/go-http-kit/httpkit"
 	"github.com/shouni/go-remote-io/remoteio"
 
+	"github.com/shouni/ap-story/assets"
 	"github.com/shouni/ap-story/internal/adapters"
 	"github.com/shouni/ap-story/internal/adapters/prompts"
 	"github.com/shouni/ap-story/internal/config"
@@ -74,6 +75,9 @@ func buildOperations(
 		// The kit plans a generated chapter's page layouts before its panels are drawn, so
 		// each panel is drawn at its slot's shape; the weights are this service's vocabulary.
 		PanelWeigher: prompts.PanelWeigher{},
+		// Pages laid out in code (page_composition "layout") are lettered with it; a font that
+		// does not parse stops startup here rather than failing a job.
+		LetteringFont: assets.LetteringFont,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to initialize go-comic-kit: %w", err)

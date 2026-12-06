@@ -98,6 +98,12 @@ func (DefaultPlanner) Plan(task *domain.Task) ([]Step, error) {
 			AllPanelsStep{SkipGenerated: true},
 			SaveStateStep{},
 		}, nil
+	case domain.TaskCommandReletterPages:
+		return []Step{
+			LoadStateStep{},
+			ReletterPagesStep{},
+			SaveStateStep{},
+		}, nil
 	case domain.TaskCommandComposeComicScript:
 		// Import → panels → pages, saving at each break. The job ID is newly minted, so an
 		// existing state means a redelivery: the import is skipped and what was drawn is kept.

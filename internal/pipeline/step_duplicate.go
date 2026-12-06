@@ -69,6 +69,10 @@ func (DuplicateStateStep) Execute(ctx context.Context, pc *Context) error {
 	now := time.Now().UTC()
 	manga.ID = pc.Task.JobID
 	manga.Lang = pc.Task.Lang
+	// A copy may switch to pages laid out in code (or back); empty keeps the source's.
+	if pc.Task.PageComposition != "" {
+		manga.PageComposition = pc.Task.PageComposition
+	}
 	// Pages are the only artifacts that hold lettering. Dropping them leaves render_comic
 	// exactly the work that remains: skip every panel, compose every page.
 	manga.Pages = nil

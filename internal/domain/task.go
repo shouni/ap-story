@@ -52,6 +52,12 @@ const (
 	// pages composed (laid out and lettered in code by default, PageComposition). It exists for
 	// an agent that writes the script itself rather than have Gemini write one.
 	TaskCommandComposeComicScript TaskCommand = "compose_comic_script"
+	// TaskCommandReletterPages composes the given pages (Pages; empty means every composed
+	// page) of a work whose pages are laid out in code (page_composition "layout") again, so a
+	// script edit reaches the lettering. No image is generated: the drawn panels are placed and
+	// lettered again. A model-composed work is refused, since there it would be an image
+	// generation per page.
+	TaskCommandReletterPages TaskCommand = "reletter_pages"
 )
 
 // Languages a work's page text can be drawn in. The empty string means LangJapanese: works
@@ -156,6 +162,10 @@ type Task struct {
 	// --- regenerate_page ---
 	Page int `json:"page,omitempty"`
 
+	// --- reletter_pages ---
+	// Pages are the page numbers to compose again. Empty means every composed page.
+	Pages []int `json:"pages,omitempty"`
+
 	// --- shared by regenerate_panel / regenerate_page (corresponds to go-comic-kit's GenerateOptions) ---
 	// When Seed is nil, the previous generation condition of the target (GenerationRecord.UsedSeed) is reused.
 	Seed *int64 `json:"seed,omitempty"`
@@ -218,7 +228,17 @@ func (t Task) ValidateSubmission() error {
 		if t.SourceJobID == t.JobID {
 			return fmt.Errorf("source_job_id must differ from job_id: a work cannot be copied onto itself")
 		}
-		return validateLang(t.Lang)
+		if err := validateLang(t.Lang); err != nil {
+			return err
+		}
+		return validatePageComposition(t.PageComposition)
+	case TaskCommandReletterPages:
+		for _, page := range t.Pages {
+			if page <= 0 {
+				return fmt.Errorf("pages must be positive integers for command %q", TaskCommandReletterPages)
+			}
+		}
+		return nil
 	case TaskCommandComposeKeyframes:
 		if err := validateKeyframeCuts(t.Cuts); err != nil {
 			return err
@@ -336,6 +356,12 @@ func (t Task) taskTarget() string {
 		return t.PanelID
 	case TaskCommandRegeneratePage:
 		return fmt.Sprintf("p%d", t.Page)
+	case TaskCommandReletterPages:
+		pages := make([]string, len(t.Pages))
+		for i, page := range t.Pages {
+			pages[i] = fmt.Sprintf("p%d", page)
+		}
+		return strings.Join(pages, "_")
 	default:
 		return ""
 	}

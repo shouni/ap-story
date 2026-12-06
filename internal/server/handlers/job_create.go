@@ -36,6 +36,9 @@ type composeComicRequest struct {
 	// CharacterIDs are the only characters the script may use. Empty means the script mode's own
 	// cast, or every character when the mode declares none.
 	CharacterIDs []string `json:"character_ids"`
+	// PageComposition is how the pages are composed: "model" (the default, the image model draws
+	// the page and its lettering) or "layout" (laid out and lettered in code, no AI call).
+	PageComposition string `json:"page_composition"`
 }
 
 // enqueueResponse is the shared response of the enqueue endpoints.
@@ -71,6 +74,7 @@ func (h *Handler) newComposeTask(req composeComicRequest) (domain.Task, error) {
 		Lang:            strings.TrimSpace(req.Lang),
 		AspectRatio:     strings.TrimSpace(req.AspectRatio),
 		CharacterIDs:    trimmedIDs(req.CharacterIDs),
+		PageComposition: strings.TrimSpace(req.PageComposition),
 	}
 	return task, nil
 }

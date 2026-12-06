@@ -138,9 +138,51 @@ func (p PanelPrompt) BuildPanel(data *ports.PanelPromptData) (string, string, st
 		sb.WriteString("\nNo panel border, no text, no signage, no letters.")
 		return keyframeSystemPrompt, sb.String(), keyframeNegative(negative, styleSuffix), nil
 	}
+	if room := letteringRoom(data); room != "" {
+		sb.WriteString("\n")
+		sb.WriteString(room)
+	}
 	sb.WriteString("\nNo speech bubbles, no text.")
 
 	return panelSystemPrompt, sb.String(), negative, nil
+}
+
+// letteringRoom asks for space for the lettering on a panel whose page is laid out in code
+// (PageComposition "layout"), where balloons are drawn over the panel image itself: as many
+// as the panel has lines, starting in the corner where reading starts (top right on a
+// Japanese page, top left otherwise), and a strip along the bottom for sung lines, which are
+// lettered there as a band. On a model-composed page the image model places the lettering
+// around the art, so nothing is added and that prompt is unchanged.
+func letteringRoom(data *ports.PanelPromptData) string {
+	if data.PageComposition != comic.PageCompositionLayout {
+		return ""
+	}
+	framed, sung := 0, 0
+	for _, line := range data.Panel.Dialogues {
+		switch {
+		case strings.TrimSpace(line.Text) == "":
+		case line.Kind == comic.DialogueKindLyric:
+			sung++
+		default:
+			framed++
+		}
+	}
+	corner := "top-left"
+	if comic.ReadsRightToLeft(data.Lang) {
+		corner = "top-right"
+	}
+	var parts []string
+	if framed > 0 {
+		noun := "speech balloon or caption"
+		if framed > 1 {
+			noun = "speech balloons or captions"
+		}
+		parts = append(parts, fmt.Sprintf("Lettering is added over this image afterwards: keep the %s area calm and uncluttered (plain sky, wall or background) with room for %d %s, and keep faces and hands out of it.", corner, framed, noun))
+	}
+	if sung > 0 {
+		parts = append(parts, "Keep the bottom strip of the image free of faces and important detail; a caption band goes there.")
+	}
+	return strings.Join(parts, " ")
 }
 
 // BuildPanelEdit builds the edit instruction for an existing panel image.

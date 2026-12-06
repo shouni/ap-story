@@ -19,6 +19,9 @@ import (
 type duplicateComicRequest struct {
 	// Lang is the language the copy's pages are lettered in (ja / en). Empty means Japanese.
 	Lang string `json:"lang"`
+	// PageComposition is how the copy's pages are composed ("model" / "layout"). Empty keeps
+	// the source's.
+	PageComposition string `json:"page_composition"`
 }
 
 // JobDuplicate handles POST /jobs/{jobID}/duplicate. It mints a new job that copies the given
@@ -67,11 +70,12 @@ func (h *Handler) JobDuplicate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	task := domain.Task{
-		Command:     domain.TaskCommandDuplicateComic,
-		JobID:       jobID,
-		CreatedAt:   time.Now().UTC(),
-		SourceJobID: sourceID,
-		Lang:        strings.TrimSpace(req.Lang),
+		Command:         domain.TaskCommandDuplicateComic,
+		JobID:           jobID,
+		CreatedAt:       time.Now().UTC(),
+		SourceJobID:     sourceID,
+		Lang:            strings.TrimSpace(req.Lang),
+		PageComposition: strings.TrimSpace(req.PageComposition),
 	}
 	if err := task.ValidateSubmission(); err != nil {
 		respond.ErrorJSON(w, r, http.StatusBadRequest, err.Error())

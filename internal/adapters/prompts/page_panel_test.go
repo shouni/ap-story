@@ -526,3 +526,37 @@ func TestPagePromptOmitsMasterListWhenPanelsCoverEveryone(t *testing.T) {
 		}
 	}
 }
+
+// On a page laid out in code the lettering goes over the panel, so the prompt keeps room for
+// it in the corner where reading starts; on a model-composed page the prompt is unchanged.
+func TestPanelPromptKeepsRoomForLetteringOnlyOnLaidOutPages(t *testing.T) {
+	t.Parallel()
+	panel := comic.Panel{
+		ID: "ch01-p01", Shot: "medium",
+		Dialogues: []comic.DialogueLine{
+			{SpeakerID: "zundamon", Text: "やっと見つけた", Kind: comic.DialogueKindSpeech},
+			{Text: "放課後", Kind: comic.DialogueKindNarration},
+			{Text: "la la", Kind: comic.DialogueKindLyric},
+		},
+	}
+	build := func(composition, lang string) string {
+		_, user, _, err := testPanelPrompt(t).BuildPanel(&ports.PanelPromptData{Panel: panel, Lang: lang, PageComposition: composition})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return user
+	}
+	model := build("", "ja")
+	if model != build(comic.PageCompositionModel, "ja") || strings.Contains(model, "Lettering is added") {
+		t.Errorf("a model-composed panel's prompt changed:\n%s", model)
+	}
+	ja := build(comic.PageCompositionLayout, "ja")
+	for _, want := range []string{"top-right area", "room for 2 speech balloons or captions", "bottom strip"} {
+		if !strings.Contains(ja, want) {
+			t.Errorf("ja layout prompt lacks %q:\n%s", want, ja)
+		}
+	}
+	if en := build(comic.PageCompositionLayout, "en"); !strings.Contains(en, "top-left area") {
+		t.Errorf("en layout prompt does not start at the top left:\n%s", en)
+	}
+}

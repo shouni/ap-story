@@ -33,4 +33,11 @@ var (
 	// For the templates, the directory name is the generation stage and the file name (without extension) is the mode name.
 	//go:embed prompts/outline/*.md prompts/chapter/*.md prompts/styles.json
 	Prompts embed.FS
+
+	// LetteringFont is the font go-comic-kit letters pages laid out in code with (Noto Sans JP
+	// Bold, SIL Open Font License 1.1: fonts/OFL-NotoSansJP.txt). The kit embeds no font. A
+	// static Bold weight, because a variable font is drawn at its default instance, which for
+	// Noto Sans JP is the hairline Thin.
+	//go:embed fonts/NotoSansJP-Bold.otf
+	LetteringFont []byte
 )

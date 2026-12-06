@@ -139,3 +139,39 @@ func TestRunnerComposeComicScriptRedeliveryKeepsDrawnPanels(t *testing.T) {
 		t.Errorf("panels drawn = %v, want only the missing one", panel.calledPanels)
 	}
 }
+
+func TestReletterPagesComposesTheGivenOrEveryComposedPage(t *testing.T) {
+	t.Parallel()
+	state := func(composition string) *comic.MangaState {
+		return &comic.MangaState{
+			Version: comic.StateSchemaVersion, ID: "job-rl", PageComposition: composition,
+			Chapters: []comic.Chapter{{ID: "ch01"}},
+			Panels:   []comic.Panel{{ID: "ch01-p01", ChapterID: "ch01", Page: 1}, {ID: "ch01-p02", ChapterID: "ch01", Page: 2}},
+			Pages: []comic.PageArtifact{
+				{PageNumber: 1, Generation: &comic.GenerationRecord{ImageURL: "gs://out/1.png"}},
+				{PageNumber: 2, Generation: &comic.GenerationRecord{ImageURL: "gs://out/2.png"}},
+			},
+		}
+	}
+	for name, tc := range map[string]struct {
+		composition string
+		pages, want []int
+		fails       bool
+	}{
+		"given pages": {composition: comic.PageCompositionLayout, pages: []int{2}, want: []int{2}},
+		"every page":  {composition: comic.PageCompositionLayout, want: []int{1, 2}},
+		"model work":  {composition: comic.PageCompositionModel, fails: true},
+	} {
+		store := newMemStore()
+		writeState(t, store, "job-rl", state(tc.composition))
+		page := &fakePage{}
+		r := newTestRunner(t, store, fullOps(&fakeOutline{}, &fakeChapterScript{}, &fakeDesignSheet{}, &fakePanel{}, page))
+		err := r.Run(context.Background(), &domain.Task{Command: domain.TaskCommandReletterPages, JobID: "job-rl", Pages: tc.pages})
+		if (err != nil) != tc.fails {
+			t.Fatalf("%s: Run error = %v, want failure %v", name, err, tc.fails)
+		}
+		if !slices.Equal(page.calledPages, tc.want) {
+			t.Errorf("%s: composed %v, want %v", name, page.calledPages, tc.want)
+		}
+	}
+}
