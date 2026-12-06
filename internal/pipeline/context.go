@@ -164,3 +164,34 @@ type Context struct {
 	State
 	Services
 }
+
+// imageOptions returns the options of one panel or page generation in this run, at the given
+// resolution. Panels and pages differ only in their size; everything else (the Task's seed and
+// edit instructions, the work's model, ratio and style) is the same rule for both.
+func (pc *Context) imageOptions(imageSize string) ports.GenerateOptions {
+	return ports.GenerateOptions{
+		Seed:           pc.Task.Seed,
+		EditPrompt:     pc.Task.EditPrompt,
+		PromptOverride: pc.Task.PromptOverride,
+		Model:          pc.imageModel(),
+		AspectRatio:    pc.aspectRatio(),
+		ImageSize:      imageSize,
+		StyleMode:      pc.styleMode(),
+		OutputDir:      pc.OutputDir,
+	}
+}
+
+// batchOptions returns the options of a batch of panels or pages in this run, at the given
+// resolution. Task.ChapterID narrows it to one chapter.
+func (pc *Context) batchOptions(imageSize string, skipGenerated bool) ports.BatchOptions {
+	return ports.BatchOptions{
+		Seed:          pc.Task.Seed,
+		Model:         pc.imageModel(),
+		AspectRatio:   pc.aspectRatio(),
+		ImageSize:     imageSize,
+		StyleMode:     pc.styleMode(),
+		OutputDir:     pc.OutputDir,
+		ChapterID:     pc.Task.ChapterID,
+		SkipGenerated: skipGenerated,
+	}
+}

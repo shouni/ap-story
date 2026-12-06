@@ -3,8 +3,6 @@ package pipeline
 import (
 	"context"
 	"fmt"
-
-	"github.com/shouni/go-comic-kit/ports"
 )
 
 // AllPagesStep composes every page of pc.Manga. It is used by compose_comic's batch generation.
@@ -23,16 +21,7 @@ func (s AllPagesStep) Execute(ctx context.Context, pc *Context) error {
 		return fmt.Errorf("pages: manga state is nil")
 	}
 
-	manga, err := pc.Ops.Page.ComposeAllPages(ctx, pc.Manga, ports.BatchOptions{
-		Seed:          pc.Task.Seed,
-		Model:         pc.imageModel(),
-		AspectRatio:   pc.aspectRatio(),
-		ImageSize:     pc.Layout.PageImageSize,
-		StyleMode:     pc.styleMode(),
-		OutputDir:     pc.OutputDir,
-		ChapterID:     pc.Task.ChapterID,
-		SkipGenerated: s.SkipGenerated,
-	})
+	manga, err := pc.Ops.Page.ComposeAllPages(ctx, pc.Manga, pc.batchOptions(pc.Layout.PageImageSize, s.SkipGenerated))
 	// As with panels, the state recording the successes is received even on error (see AllPanelsStep).
 	if manga != nil {
 		pc.Manga = manga
@@ -52,17 +41,7 @@ func (SinglePageStep) Name() string { return "page" }
 
 // Execute composes or recomposes only the page in Task.Page.
 func (SinglePageStep) Execute(ctx context.Context, pc *Context) error {
-	opts := ports.GenerateOptions{
-		Seed:           pc.Task.Seed,
-		EditPrompt:     pc.Task.EditPrompt,
-		PromptOverride: pc.Task.PromptOverride,
-		Model:          pc.imageModel(),
-		AspectRatio:    pc.aspectRatio(),
-		ImageSize:      pc.Layout.PageImageSize,
-		StyleMode:      pc.styleMode(),
-		OutputDir:      pc.OutputDir,
-	}
-	manga, err := pc.Ops.Page.ComposePage(ctx, pc.Manga, pc.Task.Page, opts)
+	manga, err := pc.Ops.Page.ComposePage(ctx, pc.Manga, pc.Task.Page, pc.imageOptions(pc.Layout.PageImageSize))
 	if err != nil {
 		return fmt.Errorf("page: page %d: %w", pc.Task.Page, err)
 	}
