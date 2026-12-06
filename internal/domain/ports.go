@@ -40,7 +40,11 @@ type TaskQueue interface {
 // The details (GetState) return go-comic-kit's MangaState as is. ap-story has no domain type
 // of its own corresponding to MusicRecipe, because the state itself is a complete representation.
 type ComicRepository interface {
+	// ListHistoryPage returns one page of works, newest first (a Firestore query plus a count).
 	ListHistoryPage(ctx context.Context, page int, perPage int) (ComicHistoryPage, error)
+	// LatestHistory returns the newest limit works without counting them, for screens that
+	// show an excerpt and no pager.
+	LatestHistory(ctx context.Context, limit int) ([]ComicHistory, error)
 	GetState(ctx context.Context, jobID string) (*kitcomic.MangaState, error)
 	// SaveState writes the whole state back. It is the entry for touching up the script; the
 	// generation pipeline (worker) uses go-comic-kit's store directly and does not go through here.
@@ -67,10 +71,10 @@ type Notifier interface {
 // JobStatusStore persists job progress (queued/running/succeeded/failed).
 // The web process writes the state at enqueue and the worker process writes the outcome.
 //
-// The Save / Get signatures match go-job-kit's jobstatus.StatusStore.
-// That makes *jobstatus.Store[JobStatus] the implementation as is, with no adapter needed to
-// pass it to jobstatus.Recorder (the job ID used to be part of the status, so the three
-// services each kept an adapter that only reshaped it).
+// The Save / Get signatures match gcp-kit's jobstatus.StatusStore, so *jobstatus.Store[JobStatus]
+// (Firestore) is the implementation as is and goes to jobstatus.Recorder unwrapped. The Recorder
+// finds the Store's Modify by type assertion on the value held here and runs the worker's
+// redelivery guard in one transaction; a wrapping type would hide it.
 type JobStatusStore interface {
 	// Save saves the job status.
 	Save(ctx context.Context, jobID string, status JobStatus) error

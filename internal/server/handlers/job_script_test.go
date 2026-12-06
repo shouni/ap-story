@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	kitcomic "github.com/shouni/go-comic-kit/comic"
@@ -49,12 +48,10 @@ func scriptRequest(t *testing.T, method, body string) *http.Request {
 
 // runningJobStatus is the state "a generation job is running".
 func runningJobStatus() domain.JobStatus {
-	status := domain.NewQueuedJobStatus(domain.Task{
+	return domain.NewJobStatus(domain.Task{
 		JobID:   scriptJobID,
 		Command: domain.TaskCommandRegeneratePanel,
-	}, time.Now().UTC())
-	status.State = domain.JobStateRunning
-	return status
+	}, domain.JobStateRunning)
 }
 
 func newScriptHandler(t *testing.T) (*Handler, *fakeComicRepository) {

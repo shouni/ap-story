@@ -34,8 +34,8 @@ func (LoadStateStep) Execute(ctx context.Context, pc *Context) error {
 // leaves pc.Manga nil (for one-off generate_design_sheet runs).
 // When the comic state (comics/{jobID}) is not found, the job is taken to be a standalone design-sheet
 // job, and the destination from then on (pc.OutputDir) switches to design-jobs/{jobID}.
-// Standalone states are kept out of comics/ so that the history list of works is complete
-// from a listing of comics/ alone.
+// Standalone states are kept out of comics/ so that comics/{jobID} holds only a work's artifacts
+// (the works listing itself is a Firestore query on the job's kind).
 type LoadStateStepOptional struct{}
 
 // Name returns the step name.

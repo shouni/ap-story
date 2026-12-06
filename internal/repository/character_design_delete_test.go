@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -22,7 +23,8 @@ func TestDeleteCharacterDesignRemovesImageAndDesignJobState(t *testing.T) {
 	store.put(statePath,
 		`{"version":1,"id":"c20260718-000000-eeee5555","design_sheets":[{"character_id":"zundamon","image_url":"`+imagePath+`"}]}`)
 
-	repo := newTestRepository(store)
+	status := newFakeStatusStore()
+	repo := newTestRepositoryWithStatus(store, status)
 	if err := repo.DeleteCharacterDesign(context.Background(), "zundamon", "c20260718-000000-eeee5555"); err != nil {
 		t.Fatalf("DeleteCharacterDesign failed: %v", err)
 	}
@@ -32,6 +34,10 @@ func TestDeleteCharacterDesignRemovesImageAndDesignJobState(t *testing.T) {
 	}
 	if store.has(statePath) {
 		t.Error("design job state was not deleted")
+	}
+	// The job is gone, so its status document goes too rather than staying in Firestore alone.
+	if !slices.Contains(status.deleted, "c20260718-000000-eeee5555") {
+		t.Errorf("status deletes = %v, want the design-sheet job", status.deleted)
 	}
 }
 

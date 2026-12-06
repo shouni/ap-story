@@ -16,8 +16,7 @@ const jobIDPrefix = "c"
 const comicsPrefix = "comics"
 
 // designJobsPrefix is the root GCS prefix that holds the state of standalone design-sheet
-// jobs. Keeping it apart from comics/ lets the history list (a listing of comics/) list
-// "comic jobs only" without reading state, which avoids loading everything before paging.
+// jobs, kept apart from the works' comic_state.json under comics/.
 const designJobsPrefix = "design-jobs"
 
 // NewJobID mints a new job ID.

@@ -95,7 +95,7 @@ func (f *fakeJobStatusStore) Save(_ context.Context, _ string, status domain.Job
 
 func (f *fakeJobStatusStore) Get(_ context.Context, _ string) (domain.JobStatus, error) {
 	if len(f.saved) == 0 {
-		return domain.JobStatus{}, fmt.Errorf("not recorded")
+		return domain.JobStatus{}, fmt.Errorf("%w: not recorded", domain.ErrJobStatusNotFound)
 	}
 	return f.saved[len(f.saved)-1], nil
 }
@@ -139,6 +139,14 @@ func (f *fakeComicRepository) DeleteCharacterDesign(_ context.Context, character
 
 func (f *fakeComicRepository) ListHistoryPage(_ context.Context, _ int, _ int) (domain.ComicHistoryPage, error) {
 	return f.historyPage, f.listErr
+}
+
+func (f *fakeComicRepository) LatestHistory(_ context.Context, limit int) ([]domain.ComicHistory, error) {
+	items := f.historyPage.Items
+	if len(items) > limit {
+		items = items[:limit]
+	}
+	return items, f.listErr
 }
 
 func (f *fakeComicRepository) GetState(_ context.Context, jobID string) (*kitcomic.MangaState, error) {

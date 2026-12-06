@@ -18,8 +18,9 @@ import (
 // the caller is responsible for refusing edits concurrent with a running job
 // (see handlers.UpdateComicScript).
 //
-// The history list cache is dropped after saving. Titles and chapter headings also appear in the list,
-// so keeping it would show a list without the edit for up to 10 minutes.
+// Nothing is written back to the status document: a script edit changes dialogue and chapter
+// headings only (domain.ScriptDraft.ApplyTo), none of which the listing shows. An edit that
+// starts changing the title or the panel structure has to update the headline here too.
 func (r *ComicRepository) SaveState(ctx context.Context, jobID string, state *kitcomic.MangaState) error {
 	if err := domain.ValidateJobID(jobID); err != nil {
 		return err
@@ -36,6 +37,5 @@ func (r *ComicRepository) SaveState(ctx context.Context, jobID string, state *ki
 		return fmt.Errorf("failed to save the state (%s): %w", jobID, err)
 	}
 
-	r.deleteCachedHistory(jobID)
 	return nil
 }

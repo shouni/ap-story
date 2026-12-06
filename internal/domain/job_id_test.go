@@ -61,8 +61,8 @@ func TestNewJobIDCarriesCreatedAt(t *testing.T) {
 // creation time, descending, even mixed with legacy IDs.
 //
 // Since minting moved to jobid.New, old and new separate in lexical order ("c-" < "c2", so
-// new IDs always sort after legacy ones). History ordering depends on paging.LoadPage's sortKey (jobid.SortKey),
-// and reverting to the default descending ID order would reorder the list silently, with no error.
+// new IDs always sort after legacy ones). The character history and the backfill sort with jobid.SortKey,
+// and reverting to the default descending ID order would reorder them silently, with no error.
 func TestNewJobIDSortsAgainstLegacyIDs(t *testing.T) {
 	t.Parallel()
 
