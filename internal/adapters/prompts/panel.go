@@ -152,11 +152,18 @@ func (p PanelPrompt) BuildPanel(data *ports.PanelPromptData) (string, string, st
 }
 
 // letteringRoom asks for space for the lettering on a panel whose page is laid out in code
-// (PageComposition "layout"), where balloons are drawn over the panel image itself: as many
-// as the panel has lines, starting in the corner where reading starts (top right on a
-// Japanese page, top left otherwise), and a strip along the bottom for sung lines, which are
-// lettered there as a band. On a model-composed page the image model places the lettering
-// around the art, so nothing is added and that prompt is unchanged.
+// (PageComposition "layout"), where balloons are drawn over the panel image itself: open
+// background in the corner where reading starts (top right on a Japanese page, top left
+// otherwise) for as many lines as the panel has, and an uncluttered lower centre for sung
+// lines, which are lettered there as a small caption. On a model-composed page the image
+// model places the lettering around the art, so nothing is added and that prompt is
+// unchanged.
+//
+// It is worded as composition only. Asking for "a clear bottom strip" where "a caption band
+// goes" made the model paint a literal white band with a border line into the panel, which the
+// lettering then sat on; asking for "room for N balloons" risks the same with blank boxes. So
+// it names what to keep out of an area and says outright that the scene runs to every edge
+// and that no band, box or blank area is to be drawn.
 func letteringRoom(data *ports.PanelPromptData) string {
 	if data.PageComposition != comic.PageCompositionLayout {
 		return ""
@@ -177,15 +184,19 @@ func letteringRoom(data *ports.PanelPromptData) string {
 	}
 	var parts []string
 	if framed > 0 {
-		noun := "speech balloon or caption"
+		lines := "a short line"
 		if framed > 1 {
-			noun = "speech balloons or captions"
+			lines = fmt.Sprintf("%d short lines", framed)
 		}
-		parts = append(parts, fmt.Sprintf("Lettering is added over this image afterwards: keep the %s area calm and uncluttered (plain sky, wall or background) with room for %d %s, and keep faces and hands out of it.", corner, framed, noun))
+		parts = append(parts, fmt.Sprintf("Dialogue is lettered over this image afterwards: compose the shot with open background (sky, wall or distance) in the %s part of the frame, enough for %s of dialogue, and keep faces and hands out of that part.", corner, lines))
 	}
 	if sung > 0 {
-		parts = append(parts, "Keep the bottom strip of the image free of faces and important detail; a caption band goes there.")
+		parts = append(parts, "Keep the lower centre of the frame uncluttered, with no faces or hands there; a short line of text is laid over it afterwards.")
 	}
+	if len(parts) == 0 {
+		return ""
+	}
+	parts = append(parts, "The scene itself fills the whole frame and continues to every edge: never draw an empty band, box, strip, border line or blank area to make this room, and do not draw the lettering or its frames yourself.")
 	return strings.Join(parts, " ")
 }
 

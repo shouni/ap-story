@@ -292,8 +292,9 @@ page) with relative widths; a tier's `height` is relative to the page's other ti
 go-comic-kit places every drawn panel into its slot on the page (a light center crop), frames it, and letters the dialogue
 itself: balloons with tails toward the speaker's side, thought clouds, shout bursts, narration boxes, sound effects, and a
 band along the bottom for sung lines; vertical on a Japanese page, horizontal on an English one. The panel prompts ask the
-model to keep the corner where reading starts (top right on a Japanese page, top left on an English one) calm for the
-balloons. Composing a page costs no AI call, so a script edit re-letters the composed pages it touched on its own, and an
+model, in composition terms only, for open background in the corner where reading starts (top right on a Japanese page,
+top left on an English one) and an uncluttered lower centre for sung lines, with the scene running to every edge: asked
+for a strip, the model painted a blank band into the panel. Composing a page costs no AI call, so a script edit re-letters the composed pages it touched on its own, and an
 edit to a page with `edit_prompt` is refused (edit its script or its panels instead). Lettering that does not fit its panel
 fails the job naming the panel. The font is Noto Sans JP Bold (`assets/fonts/`, SIL Open Font License 1.1).
 
