@@ -14,8 +14,9 @@
 
 原稿（URL またはテキスト）を読み込み、[go-comic-kit](https://github.com/shouni/go-comic-kit) の
 操作で「章立て → ネーム（台本）→ コマ画像 → ページ画像」を非同期ジョブとして生成します。
-成果物と状態ドキュメント（`comic_state.json`）は GCS に置き、ジョブの進行状況
-（`queued` / `running` / `succeeded` / `failed`）は同じプレフィックスの `status.json` に記録します。
+成果物と状態ドキュメント（`comic_state.json`）は GCS に置きます。ジョブの進行状況
+（`queued` / `running` / `succeeded` / `failed`）はジョブごとに 1 つの Firestore ドキュメント（コレクション `ap-story`）で、
+作品一覧に出す項目も同じドキュメントに載せているので、一覧は Firestore のクエリ 1 本です。
 
 * **台本と画像は別の工程です。** Web フォームは章立てとネームまでを作り、画像の生成は作品詳細で
   コマ数を見てから始めます。
@@ -46,7 +47,8 @@
 | `SERVER_ROLE` | `web` / `worker` / `both`（`both` はローカル開発用）。**未設定・未知の値は起動時エラー**です。担当する面だけを組み立て、ルートもその面のものだけを登録します。 |
 | `GCP_PROJECT_ID` | GCP Project ID。Gemini は Vertex AI 経由で呼びます。ローカル実行では ADC が必要です。 |
 | `GCP_LOCATION_ID` | Cloud Tasks キューのリージョン（例: `asia-northeast1`）。既定値は無く、未設定なら起動時にエラーになります。 |
-| `STORY_BUCKET` | 成果物・state・進行状況を置く GCS バケット**名**（`gs://` は付けません。付いていれば外します）。 |
+| `STORY_BUCKET` | 成果物と state を置く GCS バケット**名**（`gs://` は付けません。付いていれば外します）。 |
+| `FIRESTORE_DATABASE` | ジョブの進行状況を置く Firestore の**データベース**（既定 `job-status`。兄弟サービスと共有し、ap-story はコード上の定数であるコレクション `ap-story` を使います）。Web 面は `queued` の記録と作品一覧、Worker 面は結果の記録に使うので、両面の実行 SA に `roles/datastore.user` が要ります。空は起動エラーです。 |
 
 **Web 面（`web` / `both`）で必須**
 
@@ -58,7 +60,7 @@
 | `WORKER_URL` | worker **サービス**の URL。パスは含めません。 |
 | `TASK_CALLER_SERVICE_ACCOUNT_EMAIL` | タスクに載せる caller SA。**トークンを発行するのは Cloud Tasks** であって、このプロセスが署名するわけではありません。 |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth のクライアント。 |
-| `SESSION_FIRESTORE_DATABASE` / `SESSION_FIRESTORE_COLLECTION` | セッションを置く Firestore（既定はどちらも `sessions`）。Firestore はセッションにだけ使い、ジョブの進行状況は GCS にあります。 |
+| `SESSION_FIRESTORE_DATABASE` / `SESSION_FIRESTORE_COLLECTION` | セッションを置く Firestore（既定はどちらも `sessions`）。データベースは `FIRESTORE_DATABASE` と別でなければ起動エラーです（データベース名は後から変えられないため）。 |
 | `ALLOWED_EMAILS` / `ALLOWED_DOMAINS` | ログインを許可する相手（カンマ区切り）。**どちらも空だと起動しません。** |
 | `ALLOWED_M2M_SERVICE_ACCOUNTS` | 機械（MCP ゲートウェイなど）が OIDC Bearer で叩くときに許可する SA（カンマ区切り）。空だと起動しません。 |
 
@@ -135,9 +137,9 @@ SA と IAM の定義はインフラ側の Terraform にあります。
 | `GET` | `/compose/design-sheet` | デザインシート単体生成フォーム。`?character_id=` で事前選択できます |
 | `GET` | `/comic-options` | 生成ジョブに指定できる台本モード・画風モード（用途の説明付き）とモデル一覧（先頭が既定）、`langs` と `aspect_ratios`。台本モードが形式を宣言していれば、その形式（`cast`・`max_chapters`・`max_panels`）も返します。投入時の許可リストそのもので、フォームの `<select>` と同じ内容 |
 | `POST` | `/jobs` | ジョブを投入。本文がフォームなら画面、JSON なら機械です。`command` は `compose_comic`（省略時）か `generate_design_sheet`。ジョブ ID はサーバーが採番します。受付は `202` と `Location: /jobs/{jobID}` |
-| `GET` | `/jobs` | 作品（`compose_comic` のジョブ）を新しい順に。`?page=`（1 ページ 20 件）。ブラウザには一覧画面、`Accept: application/json` には state の列挙 |
+| `GET` | `/jobs` | 作品（デザインシート単体生成を除くジョブ）を投入の新しい順に。`?page=`（1 ページ 20 件）。Firestore のクエリ 1 本と件数集計 1 本で、`comic_state.json` は読みません。`queued` / `running` / `failed` の作品も `state` 付きで並び、題名が未定のものはジョブ ID を出します。ブラウザには一覧画面、`Accept: application/json` には `items` とページ情報 |
 | `GET` | `/jobs/{jobID}` | ジョブ 1 件。投入から削除まで同じ URL です。ブラウザには詳細画面（コマ・ページの生成ボタン、台本タブ、個別の再生成）。JSON には進行状況と、state が読めれば `comic` に `comic_state.json` の内容。デザインシートのジョブは進行状況だけです |
-| `DELETE` | `/jobs/{jobID}` | 成果物をまとめて削除（`204`）。画面の削除ボタンも fetch で DELETE を送ります |
+| `DELETE` | `/jobs/{jobID}` | 成果物とジョブの進行状況ドキュメントをまとめて削除（`204`）。画面の削除ボタンも fetch で DELETE を送ります |
 | `GET` | `/jobs/{jobID}/script` | 台本のうち編集できる部分（章の見出しと各コマのセリフ）だけを返します。生成記録やプロンプトは含みません |
 | `PUT` | `/jobs/{jobID}/script` | 台本の保存。差し替えられるのはセリフの文面・話者・種別だけで、**コマの追加・削除・並べ替えは拒否します。** 合成し直すべきページを `affected_pages` で返します。ジョブが `queued` / `running` の間は `409` |
 | `POST` | `/jobs/{jobID}/regenerate` | 再生成ジョブの投入（`compose_comic` 以外の `command` とパラメータ）。`job_id` は URL のものを使い、本文の値は無視します。`202` と `Location` |
@@ -239,8 +241,7 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
 ```
 gs://{STORY_BUCKET}/
 ├── comics/{jobID}/                    # 作品ジョブごとのプレフィックス
-│   ├── comic_state.json               # MangaState（履歴・詳細はこれを読む）
-│   ├── status.json                    # 進行状況（queued / running / succeeded / failed）
+│   ├── comic_state.json               # MangaState（詳細はこれを読む）
 │   └── images/
 │       ├── panel_{panelID}.png        # コマ画像（コマ ID に紐づく安定パス・上書き）
 │       └── comic_page_{N}.png         # ページ画像
@@ -251,9 +252,41 @@ gs://{STORY_BUCKET}/
 ```
 
 `{tag}` はキャラクター ID（合成シートの場合は複数 ID の連結）、`{jobID}` は生成呼び出しごとに
-一意なので、同じキャラクターへの再生成が過去の結果を上書きしません。履歴一覧は
-`comics/*/comic_state.json` の列挙で、デザインシート単体生成ジョブは `/characters/{characterID}` 側に
-現れます。画像はアプリから直接配信せず、署名付き URL へ 302 リダイレクトします。
+一意なので、同じキャラクターへの再生成が過去の結果を上書きしません。デザインシート単体生成ジョブは
+作品一覧ではなく `/characters/{characterID}` 側に現れます。進行状況を Firestore へ移す前のジョブには
+`comics/{jobID}/status.json` が残っていますが、もう誰も読みません（「進行状況と作品一覧」を参照）。
+画像はアプリから直接配信せず、署名付き URL へ 302 リダイレクトします。
+
+**進行状況と作品一覧**
+
+進行状況は Firestore にあります（データベース `FIRESTORE_DATABASE`、コレクション `ap-story`、ジョブ ID ごとに
+1 ドキュメント、gcp-kit の `jobstatus`）。状態のほかに作品一覧の見出し — `kind`（`comic` / `design_sheet`）、
+`title`、`style_mode`、`chapter_count` / `panel_count` / `page_count` — を持つので、一覧の 1 ページは
+クエリ 1 本（`kind == "comic"`、`queued_at` の降順）と件数集計 1 本です。題名と件数は実行後にしか分からないので、
+Worker が実行の終わりの state から書きます（失敗時も）。`queued_at` はジョブの最初の投入時刻で、同じジョブへ
+後のコマンドを投入しても引き継ぐため、作品を描いても一覧の位置は動きません。
+
+このクエリには `ap-story` コレクションの複合インデックス（`kind` 昇順、`queued_at` 降順）が要ります。
+定義はインフラの Terraform にあります。Firestore エミュレータはインデックスを要求しないので、不足は
+デプロイして初めて分かります（一覧が 500 を返します）。
+
+**移行前のジョブの埋め戻し（1 回限り）**
+
+進行状況が `status.json` にあった頃のジョブには Firestore のドキュメントが無く、作るまで一覧に出ません。
+`cmd/backfill-status` は `comics/` と `design-jobs/` を列挙し、`status.json` と `comic_state.json` から
+サービスが持つはずのドキュメントを組み立て（`queued_at` はジョブ ID に埋め込まれた作成時刻）、
+**無いときだけ作ります**（Firestore の `Create` なので上書きせず、何度流しても安全です）。`-apply` を付けない
+限りドライランです。イメージには入りません。
+
+```bash
+# ドライラン: ジョブごとに 1 行（create / exists / skip / error）と集計を出し、何も書きません
+go run ./cmd/backfill-status -project "$GCP_PROJECT_ID" -bucket "$STORY_BUCKET"
+# 無いドキュメントを作る
+go run ./cmd/backfill-status -project "$GCP_PROJECT_ID" -bucket "$STORY_BUCKET" -apply
+```
+
+`-database` の既定は `$FIRESTORE_DATABASE`、無ければ `job-status` です。`-jobs id1,id2` で対象を絞れます。
+Application Default Credentials で動き、バケットの読み取りと `roles/datastore.user` が要ります（ドライランは読むだけです）。
 
 ---
 
@@ -268,22 +301,23 @@ sequenceDiagram
     participant Worker as Worker 面 (非公開)
     participant Gemini as Vertex AI
     participant Store as GCS
+    participant Status as Firestore（進行状況）
     participant Slack as Slack
 
     Note over User, Slack: 1. 台本を作る (command=compose_comic, stop_after_script)
     User->>Web: POST /jobs （原稿・台本モード・画風モード・テキストモデル）
     Web->>Web: ジョブ ID を採番
-    Web->>Store: status.json に queued を記録
+    Web->>Status: queued を記録（見出しは引き継ぐ）
     Note right of Web: **enqueue より先に**。逆だと Worker が 1 つ前の succeeded を読んで投入を捨てます
     Web->>Tasks: enqueue(Task)
     Web-->>User: 202 受付（Location: /jobs/{jobID}）
     Tasks->>Worker: POST /tasks/generate (OIDC)
-    Worker->>Store: status.json を読み、running を記録
+    Worker->>Status: 進行状況を読み、running を記録（1 トランザクション）
     Worker->>Gemini: 章立て → 各章の台本
     Gemini-->>Worker: 章とコマ（セリフ・構図）
     Worker->>Store: comic_state.json を書く
     Note right of Worker: **画像はまだ作りません**
-    Worker->>Store: succeeded を記録（題名付き）
+    Worker->>Status: succeeded を記録（題名・画風・件数は state から）
     Worker->>Slack: 完了通知（詳細画面のリンク付き）
 
     Note over User, Slack: 2. 台本を確認し、コマとページを作る (command=render_comic)
@@ -291,7 +325,7 @@ sequenceDiagram
     Web->>Store: comic_state.json を読む
     Web-->>User: 台本を表示（コマ数と画像モデルの選択）
     User->>Web: POST /jobs/{jobID}/regenerate （render_comic, model_override）
-    Web->>Store: queued を記録
+    Web->>Status: queued を記録
     Web->>Tasks: enqueue(Task)
     Web-->>User: 202 受付
     Tasks->>Worker: POST /tasks/generate (OIDC)
@@ -307,7 +341,7 @@ sequenceDiagram
     end
     Worker->>Store: comic_state.json を書く
     Note right of Worker: 途中で失敗しても、そこまでの state を保存してから失敗を記録します
-    Worker->>Store: succeeded を記録
+    Worker->>Status: succeeded を記録（件数は state から）
     Worker->>Slack: 完了通知
 
     Note over User, Slack: 3. 見る・直す
@@ -325,6 +359,7 @@ ap-story/
 ├── main.go                  # エントリポイント（サーバー起動）
 ├── Dockerfile               # scratch イメージ（静的バイナリのみ）
 ├── cloudbuild.yaml          # ビルドして2サービスへデプロイ
+├── cmd/backfill-status/     # 1 回限り: 移行前のジョブに Firestore の進行状況ドキュメントを作る（イメージには入らない）
 ├── assets/                  # 埋め込み（prompts/outline・chapter の *.md、prompts/styles.json、templates/*.html、static/）
 └── internal/
     ├── config/              # 環境変数の読み込みとロール別検証
@@ -333,7 +368,7 @@ ap-story/
     ├── domain/              # Task と command・ジョブ ID・進行状況・ポート定義（Pipeline / TaskQueue / ComicRepository / Notifier / JobStatusStore）
     ├── app/                 # DI コンテナ
     ├── builder/             # 外部依存とハンドラーの組み立て（ロール別）
-    ├── repository/          # comic_state.json と status.json の読み書き・履歴一覧・削除
+    ├── repository/          # comic_state.json の読み書き・作品一覧（Firestore のクエリ）・削除
     ├── pipeline/            # ワーカー本体。pipeline.go の Runner が Lifecycle を組み、planner.go が command から工程列を決め、各工程は step_*.go
     └── adapters/            # go-comic-kit の Operations / Cloud Tasks / Slack / characters.json / プロンプト（prompts/）
 ```

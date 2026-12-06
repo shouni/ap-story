@@ -26,12 +26,12 @@ func (h *Handler) Home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page, err := h.repository.ListHistoryPage(r.Context(), 1, homeHistoryLimit)
+	history, err := h.repository.LatestHistory(r.Context(), homeHistoryLimit)
 	if err != nil {
 		slog.Error("failed to load history for home page", "error", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
-	h.render(w, r, http.StatusOK, "home.html", "Home", homeData{History: page.Items})
+	h.render(w, r, http.StatusOK, "home.html", "Home", homeData{History: history})
 }

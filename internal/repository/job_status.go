@@ -1,34 +1,36 @@
 package repository
 
 import (
-	"github.com/shouni/go-job-kit/jobstatus"
-	"github.com/shouni/go-remote-io/remoteio"
+	"cloud.google.com/go/firestore"
+	"github.com/shouni/gcp-kit/jobstatus"
 
-	"github.com/shouni/ap-story/internal/config"
 	"github.com/shouni/ap-story/internal/domain"
 )
 
-var _ domain.JobStatusStore = (*jobstatus.Store[domain.JobStatus])(nil)
-
-// NewJobStatusRepository builds GCS-backed reads and writes of job progress.
+// StatusCollection is the Firestore collection that holds ap-story's job status documents.
 //
-// The storage format, job ID normalisation and cache suppression (no-store) are go-job-kit's jobstatus's job.
-// All this provides is the placement: "under comics/{jobID}/, with the artifacts".
-//
-// domain.JobStatusStore has the same signature as jobstatus.Store, so no wrapping type is needed.
-// The status file always holds only the latest generation and is updated by overwriting.
-func NewJobStatusRepository(
-	storage config.StorageConfig,
-	store remoteio.Store,
-) *jobstatus.Store[domain.JobStatus] {
-	bucket := storage.GCSBucket
-	locate := func(jobID string) (string, error) {
-		relPath, err := domain.JobStatusPath(jobID)
-		if err != nil {
-			return "", err
-		}
-		return remoteio.BuildURI(remoteio.SchemeGCS, bucket, relPath), nil
-	}
+// The database (FIRESTORE_DATABASE, job-status) is shared by the fleet and each service has its
+// own collection, never one shared collection with a discriminator field: a forgotten filter
+// would not fail, it would mix another service's jobs into this history. It is a constant
+// rather than a setting because it is the service's identity, not a per-deployment value.
+// Exported for cmd/backfill-status, which writes the same documents.
+const StatusCollection = "ap-story"
 
-	return jobstatus.NewStore[domain.JobStatus](store, locate)
+// NewJobStatusStore returns the Firestore store of job status documents.
+//
+// The builder makes exactly one and hands it to the worker's Recorder, the web side's queued
+// record and NewComicRepository. Pass it to jobstatus.Recorder unwrapped: the Recorder finds
+// Modify by type and runs the redelivery guard in one transaction, and a wrapping type would
+// hide it while compilation and tests still pass.
+//
+// The storage format, job ID normalisation and error classification (ErrNotFound vs
+// ErrUnavailable) are gcp-kit's. The document always holds only the latest generation.
+func NewJobStatusStore(client *firestore.Client) *jobstatus.Store[domain.JobStatus] {
+	return jobstatus.NewStore[domain.JobStatus](client, StatusCollection)
 }
+
+var (
+	_ domain.JobStatusStore                = (*jobstatus.Store[domain.JobStatus])(nil)
+	_ statusStore                          = (*jobstatus.Store[domain.JobStatus])(nil)
+	_ jobstatus.Modifier[domain.JobStatus] = (*jobstatus.Store[domain.JobStatus])(nil)
+)

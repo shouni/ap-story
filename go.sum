@@ -121,8 +121,6 @@ github.com/gorilla/mux v1.8.1 h1:TuBL49tXwgrFYWhqrNgrUNEY92u81SPhu7sTdzQEiWY=
 github.com/gorilla/mux v1.8.1/go.mod h1:AKf9I4AEqPTmMytcMc0KkNouC66V3BtZ4qD5fmWSiMQ=
 github.com/gorilla/websocket v1.5.3 h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aNNg=
 github.com/gorilla/websocket v1.5.3/go.mod h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=
-github.com/jellydator/ttlcache/v3 v3.4.1 h1:bOdXmXiycyK6E6Qjyuj5vl+/vU3SCOoDs8a86NbHjAQ=
-github.com/jellydator/ttlcache/v3 v3.4.1/go.mod h1:j7LO12PNghFg5+0v9budMAT4rDK4JY969jb9vOdOBBk=
 github.com/johannesboyne/gofakes3 v1.4.0 h1:o5Q0km6m/Eg91qPPt3QuFVNm6xJIzzq7YWzFjr+95sQ=
 github.com/johannesboyne/gofakes3 v1.4.0/go.mod h1:UHhRZRod9rENGFrUWTYnQHZqlNgSmjOq8DaD/ATQYRM=
 github.com/pkg/xattr v0.4.12 h1:rRTkSyFNTRElv6pkA3zpjHpQ90p/OdHQC1GmGh1aTjM=
@@ -143,8 +141,6 @@ github.com/shouni/go-comic-kit v1.12.3 h1:XEwXVchmzd0TxgxXeLPR/m54t0DpcfD3p9XlJm
 github.com/shouni/go-comic-kit v1.12.3/go.mod h1:G0H9bDQLSFqL9W9oYwWj1+d8wQeVZ6aVBXozHdvyZTU=
 github.com/shouni/go-http-kit v1.13.6 h1:DfUe2EAXcUxubQFXi4RGPRFFlNNG70W4wZW9GBTXkAs=
 github.com/shouni/go-http-kit v1.13.6/go.mod h1:iHzqWF/Cms+WnK8z42NYZudaReCZxzqcj0YbJV0Xgpg=
-github.com/shouni/go-job-kit v1.5.12 h1:RsxbjSUF2hbUB+FxnSnEEyYNpSZRnFvBjzRa7HXbSAI=
-github.com/shouni/go-job-kit v1.5.12/go.mod h1:lukr5YS6gj+gIZ4bjkbrKBFR9l+yiy5h635f+7MP2v8=
 github.com/shouni/go-notify v1.6.6 h1:x2f4te+/wHfWGBKT44UWo6i2NcKiem8tt+9dNm2o31E=
 github.com/shouni/go-notify v1.6.6/go.mod h1:sUdnTLXhEYBhaj1oz79MSzRcXuZcv2YOxwvD6xUTV20=
 github.com/shouni/go-prompt-kit v1.7.3 h1:aec1GbjE8kLKSIYhu5qLjqX0r2QVmMl71jlnnsTIxQ8=
@@ -189,8 +185,6 @@ go.opentelemetry.io/otel/trace v1.47.0 h1:JOjX/Oci8K94QHddo+bbfya/Ai/nf6/dt9ZfrF
 go.opentelemetry.io/otel/trace v1.47.0/go.mod h1:jNaSLa2PZEYFG6fRjJABAu+bw4FS08uDmPg28lTghu0=
 go.shabbyrobe.org/gocovmerge v0.0.0-20230507111327-fa4f82cfbf4d h1:Ns9kd1Rwzw7t0BR8XMphenji4SmIoNZPn8zhYmaVKP8=
 go.shabbyrobe.org/gocovmerge v0.0.0-20230507111327-fa4f82cfbf4d/go.mod h1:92Uoe3l++MlthCm+koNi0tcUCX3anayogF0Pa/sp24k=
-go.uber.org/goleak v1.3.0 h1:2K3zAYmnTNqV73imy9J1T3WC+gmCePx2hEGkimedGto=
-go.uber.org/goleak v1.3.0/go.mod h1:CoHD4mav9JJNrW/WLlf7HGZPjdw8EucARQHekz1X6bE=
 go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
 go.yaml.in/yaml/v3 v3.0.6/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
 golang.org/x/crypto v0.59.0 h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=

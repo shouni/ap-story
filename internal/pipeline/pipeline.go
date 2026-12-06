@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/shouni/gcp-kit/worker"
+	"github.com/shouni/go-comic-kit/comic"
 	"github.com/shouni/go-comic-kit/ports"
 	"github.com/shouni/go-remote-io/remoteio"
 	"github.com/shouni/go-utils/slogctx"
@@ -124,11 +125,11 @@ func (r *Runner) Execute(ctx context.Context, task domain.Task) error {
 }
 
 // lifecycle fits this app's content into each stage of a job's life.
-func (r *Runner) lifecycle() worker.Lifecycle[domain.Task, string] {
+func (r *Runner) lifecycle() worker.Lifecycle[domain.Task, *comic.MangaState] {
 	// The destination is taken from Dependencies every time, so that recording works even when a test
 	// assembles a Runner as a literal; creating a Recorder is cheap.
 	status := newStatusRecorder(r.deps.JobStatus)
-	return worker.Lifecycle[domain.Task, string]{
+	return worker.Lifecycle[domain.Task, *comic.MangaState]{
 		// Put job_id / command on every log line this job emits from here on,
 		// so each step's logs can be followed per job.
 		Prepare: func(ctx context.Context, task domain.Task) context.Context {
@@ -145,11 +146,11 @@ func (r *Runner) lifecycle() worker.Lifecycle[domain.Task, string] {
 		},
 		// If the request itself is invalid, redelivering it fails on the same line (Lifecycle wraps it as Permanent).
 		Validate: func(task domain.Task) error { return task.ValidateSubmission() },
-		Run: func(ctx context.Context, task domain.Task) (string, error) {
+		Run: func(ctx context.Context, task domain.Task) (*comic.MangaState, error) {
 			return r.run(ctx, &task)
 		},
-		Finish: func(ctx context.Context, task domain.Task, title string, cause error) error {
-			return r.recordOutcome(ctx, &task, status, title, cause)
+		Finish: func(ctx context.Context, task domain.Task, state *comic.MangaState, cause error) error {
+			return r.recordOutcome(ctx, &task, status, state, cause)
 		},
 		Timeout: r.deps.Timeout,
 	}
@@ -180,27 +181,29 @@ func (r *Runner) Run(ctx context.Context, task *domain.Task) error {
 	return err
 }
 
-// run is the body that executes the step sequence. On success it returns the title for the record.
+// run is the body that executes the step sequence. It returns the state the run ended with, on
+// failure too (after savePartialResults), so the record's headline matches what was saved; nil
+// when no state was loaded or made.
 //
 // The run-time cap (which keeps an unresponsive image generation from occupying the Cloud Run
 // instance) is applied by Lifecycle to Run only, so it is not written here.
 // Input validation has also been done by Lifecycle's Validate.
-func (r *Runner) run(ctx context.Context, task *domain.Task) (string, error) {
+func (r *Runner) run(ctx context.Context, task *domain.Task) (*comic.MangaState, error) {
 	runCtx := ctx
 
 	outputDir, err := domain.JobOutputDir(r.deps.Bucket, task.JobID)
 	if err != nil {
-		return "", fmt.Errorf("resolve output dir: %w", err)
+		return nil, fmt.Errorf("resolve output dir: %w", err)
 	}
 	designJobOutputDir, err := domain.DesignJobOutputDir(r.deps.Bucket, task.JobID)
 	if err != nil {
-		return "", fmt.Errorf("resolve design job output dir: %w", err)
+		return nil, fmt.Errorf("resolve design job output dir: %w", err)
 	}
 
 	// One set of operations, and so one roster, for the whole run.
 	ops, err := r.deps.Ops()
 	if err != nil {
-		return "", fmt.Errorf("resolve operations: %w", err)
+		return nil, fmt.Errorf("resolve operations: %w", err)
 	}
 
 	pc := &Context{
@@ -219,20 +222,17 @@ func (r *Runner) run(ctx context.Context, task *domain.Task) (string, error) {
 
 	steps, err := r.deps.Planner.Plan(task)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	for _, step := range steps {
 		if stepErr := step.Execute(runCtx, pc); stepErr != nil {
 			r.savePartialResults(runCtx, pc)
-			return "", fmt.Errorf("step %s: %w", step.Name(), stepErr)
+			return pc.Manga, fmt.Errorf("step %s: %w", step.Name(), stepErr)
 		}
 	}
 
-	// If the script has been generated the title is filled in. It is recorded for the UI to show in listings.
-	if pc.Manga != nil {
-		return pc.Manga.Title, nil
-	}
-	return "", nil
+	// The listing's headline (title, style, counts) is recorded from this state.
+	return pc.Manga, nil
 }
 
 // recordOutcome records the terminal state and sends the notice along the same path for success and failure
@@ -242,11 +242,11 @@ func (r *Runner) run(ctx context.Context, task *domain.Task) (string, error) {
 // cancelled because the Cloud Tasks dispatch deadline was exceeded), the caller's ctx has already
 // expired. Lifecycle does the detaching, and success and failure both go through here, so code that
 // forgets to detach on only one side cannot be written.
-func (r *Runner) recordOutcome(ctx context.Context, task *domain.Task, status statusRecorder, title string, cause error) error {
+func (r *Runner) recordOutcome(ctx context.Context, task *domain.Task, status statusRecorder, state *comic.MangaState, cause error) error {
 	outcomeCtx := ctx
 
 	if cause != nil {
-		status.markFailed(outcomeCtx, task, cause)
+		status.markFailed(outcomeCtx, task, state, cause)
 		if notifyErr := r.deps.Notifier.NotifyError(outcomeCtx, *task, cause); notifyErr != nil {
 			slog.ErrorContext(ctx, "failed to send error notification",
 				"job_id", task.JobID, "original_error", cause, "notification_error", notifyErr)
@@ -255,7 +255,7 @@ func (r *Runner) recordOutcome(ctx context.Context, task *domain.Task, status st
 	}
 
 	// Record, then notify. Do not tell anyone a job succeeded before it has been recorded.
-	status.markSucceeded(outcomeCtx, task, title)
+	status.markSucceeded(outcomeCtx, task, state)
 	if notifyErr := r.deps.Notifier.NotifyComplete(outcomeCtx, *task); notifyErr != nil {
 		slog.WarnContext(ctx, "success notification failed", "job_id", task.JobID, "error", notifyErr)
 	}

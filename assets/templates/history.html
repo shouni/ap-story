@@ -44,6 +44,7 @@
                 <div class="text-muted small">
                     <div class="mb-1"><code>{{.JobID}}</code>{{if .CreatedAt}} · <i class="bi bi-calendar3 me-1"></i>{{.CreatedAt}}{{end}}</div>
                     <div class="d-flex flex-wrap gap-2 align-items-center">
+                        {{if .InFlight}}<span class="badge text-bg-info">処理中</span>{{else if .Failed}}<span class="badge text-bg-danger">失敗</span>{{end}}
                         <span class="badge text-bg-light border text-secondary">{{.ChapterCount}} 章</span>
                         <span class="badge text-bg-light border text-secondary">{{.PanelCount}} パネル</span>
                         <span class="badge text-bg-light border text-secondary">{{.PageCount}} ページ</span>

@@ -4,169 +4,79 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"strings"
 
+	"github.com/shouni/gcp-kit/jobstatus"
 	kitcomic "github.com/shouni/go-comic-kit/comic"
 	kitports "github.com/shouni/go-comic-kit/ports"
-	"github.com/shouni/go-remote-io/remoteio"
-
 	"github.com/shouni/go-comic-kit/store"
-	"github.com/shouni/go-job-kit/joblist"
-	"github.com/shouni/go-job-kit/paging"
-	"github.com/shouni/go-utils/jobid"
 
 	"github.com/shouni/ap-story/internal/domain"
 )
 
-const comicsPrefix = "comics"
+// comicListing is the works listing's filter: kind == "comic", ordered by queued_at descending
+// (jobstatus' default). The pair needs a composite index (kind ASC, queued_at DESC) on the
+// ap-story collection, kept in the infrastructure repository. The Firestore emulator does not
+// enforce indexes, so a missing one fails only once deployed.
+//
+// The filter is on the kind, not on the command: the status document records the latest
+// command, and a work also receives generate_design_sheet through /regenerate (see domain.kindOf).
+func comicListing() jobstatus.ListOption {
+	return jobstatus.WithField("kind", string(domain.JobKindComic))
+}
 
-// designJobsPrefix holds the state of standalone design-sheet jobs (domain.DesignJobOutputDir).
-const designJobsPrefix = "design-jobs"
-
-// historyLoadConcurrency is the concurrency for loading one page's worth of states.
-const historyLoadConcurrency = 10
-
-// ListHistoryPage fetches the history list with paging.
-// /history covers only actual comic works. A standalone design-sheet job keeps its state under
-// design-jobs/, but its status record (status.json) sits under comics/{jobID} like every job's,
-// so listJobIDs takes the design-sheet jobs out before paging (only the selected page is loaded).
-// States with no chapters (standalone jobs left in comics/ in the legacy format, or the fallback
-// value of a failed read) are excluded from display just in case.
+// ListHistoryPage fetches one page of works, newest first.
+//
+// It is one Firestore query for the page plus one count aggregation for the total, and reads
+// no comic_state.json: everything a row shows is on the status document (domain.JobStatus).
+// It used to list comics/ and design-jobs/ on GCS, sort the IDs, and open each state on the
+// page, behind two TTL caches because the scan grew with every job.
+//
+// Works that are queued, running or failed are listed too, with their state. A row with no
+// title yet shows its job ID.
 func (r *ComicRepository) ListHistoryPage(ctx context.Context, page int, perPage int) (domain.ComicHistoryPage, error) {
-	jobIDs, err := r.listJobIDs(ctx)
+	statuses, meta, err := r.status.List(ctx, page, perPage, comicListing())
 	if err != nil {
-		return domain.ComicHistoryPage{}, fmt.Errorf("failed to list the GCS history: %w", err)
+		return domain.ComicHistoryPage{}, fmt.Errorf("failed to list the works: %w", err)
 	}
+	return domain.ComicHistoryPage{Items: historiesFromStatuses(statuses), PageMeta: meta}, nil
+}
 
-	// Sort by the creation time embedded in the ID. The default descending ID order cannot be relied on
-	// because the ID format moved from "c{time}-{random}" to jobid.New's "c-{time}-{random}".
-	// Lexically "c-" < "c2", so new IDs always sort after legacy ones.
-	all, meta, err := paging.LoadPage(ctx, jobIDs, page, perPage, jobid.SortKey, r.loadHistoryOrFallback,
-		paging.WithConcurrency(historyLoadConcurrency),
-	)
+// LatestHistory returns the newest limit works. It runs no count, which the home page's
+// excerpt has no use for.
+func (r *ComicRepository) LatestHistory(ctx context.Context, limit int) ([]domain.ComicHistory, error) {
+	statuses, err := r.status.Latest(ctx, limit, comicListing())
 	if err != nil {
-		return domain.ComicHistoryPage{}, fmt.Errorf("failed to load the GCS history: %w", err)
+		return nil, fmt.Errorf("failed to list the latest works: %w", err)
 	}
-
-	histories := make([]domain.ComicHistory, 0, len(all))
-	for _, h := range all {
-		if h.ChapterCount == 0 {
-			continue
-		}
-		histories = append(histories, h)
-	}
-
-	return domain.ComicHistoryPage{
-		Items:    histories,
-		PageMeta: paging.AdjustItemCount(meta, len(histories)),
-	}, nil
+	return historiesFromStatuses(statuses), nil
 }
 
-// jobIDListCacheKey is the cache key of the job ID list.
-// Only one kind is listed (directly under comics/), so a fixed key is enough.
-const jobIDListCacheKey = "job-ids"
-
-// listJobIDs collects the comic job IDs: the job directories directly under comics/, minus the
-// design-sheet jobs found under design-jobs/. It scans both prefixes, so a short-TTL cache sits
-// in front of it.
-//
-// The design-sheet jobs must go before paging, not after: filtered after, a run of twenty new
-// sheets filled the first page with jobs the chapter filter then dropped, and /jobs showed an
-// empty page with every comic on page 2 (2026-12-06).
-//
-// The scan itself is joblist's job (with a delimiter, so each job comes back as one entry.
-// Without it every artifact underneath (the panel and page images in images/) would come back,
-// and the caller would have to collapse duplicate job IDs).
-//
-// Only directory names are picked up, so jobs without comic_state.json (generation that failed
-// before saving the state) appear as IDs too. Their state cannot be read and they become the
-// fallback value with ChapterCount == 0, so ListHistoryPage's chapter filter drops them from
-// display.
-func (r *ComicRepository) listJobIDs(ctx context.Context) ([]string, error) {
-	return r.jobIDCache.Load(ctx, jobIDListCacheKey, func(ctx context.Context) ([]string, error) {
-		ids, err := joblist.Collect(ctx, r.store, remoteio.BuildURI(remoteio.SchemeGCS, r.bucket, comicsPrefix))
-		if err != nil {
-			return nil, err
-		}
-		designIDs, err := joblist.Collect(ctx, r.store, remoteio.BuildURI(remoteio.SchemeGCS, r.bucket, designJobsPrefix))
-		if err != nil {
-			return nil, err
-		}
-		designs := make(map[string]struct{}, len(designIDs))
-		for _, id := range designIDs {
-			designs[id] = struct{}{}
-		}
-		comics := ids[:0:0]
-		for _, id := range ids {
-			if _, ok := designs[id]; !ok {
-				comics = append(comics, id)
-			}
-		}
-		return comics, nil
-	})
-}
-
-// invalidateJobIDList discards the list cache so that a job deletion shows up immediately.
-func (r *ComicRepository) invalidateJobIDList() {
-	r.jobIDCache.Invalidate(jobIDListCacheKey)
-}
-
-// loadHistoryOrFallback loads one history summary.
-//
-// Even when reading the state fails, the entry is not dropped from the list; a fallback value with only
-// the job ID and title is returned (with ChapterCount == 0, so the /history filter naturally excludes it).
-// LoadPage removes from the list any ID for which load returned an error, so anything to keep must be
-// returned as a substitute value, not an error.
-//
-// Context cancellation and timeouts do not fall back. So that a list filled entirely with
-// substitute values is not returned as "a normal result", the error goes to LoadPage as is and
-// propagates to the caller.
-func (r *ComicRepository) loadHistoryOrFallback(ctx context.Context, jobID string) (domain.ComicHistory, error) {
-	history, err := r.buildHistory(ctx, jobID)
-	if err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return domain.ComicHistory{}, ctxErr
-		}
-		slog.WarnContext(ctx, "failed to load state for history list",
-			"job_id", jobID,
-			"error", err,
-		)
-		return domain.ComicHistory{JobID: jobID, Title: jobID}, nil
+func historiesFromStatuses(statuses []domain.JobStatus) []domain.ComicHistory {
+	items := make([]domain.ComicHistory, 0, len(statuses))
+	for _, status := range statuses {
+		items = append(items, historyFromStatus(status))
 	}
-	return history, nil
+	return items
 }
 
-func (r *ComicRepository) buildHistory(ctx context.Context, jobID string) (domain.ComicHistory, error) {
-	if history, ok := r.getCachedHistory(jobID); ok {
-		return history, nil
-	}
-
-	state, err := r.GetState(ctx, jobID)
-	if err != nil {
-		return domain.ComicHistory{}, err
-	}
-
-	history := historyFromState(jobID, state)
-	r.setCachedHistory(jobID, history)
-	return history, nil
-}
-
-func historyFromState(jobID string, state *kitcomic.MangaState) domain.ComicHistory {
-	title := strings.TrimSpace(state.Title)
+// historyFromStatus maps a status document onto a listing row.
+func historyFromStatus(status domain.JobStatus) domain.ComicHistory {
+	title := strings.TrimSpace(status.Title)
 	if title == "" {
-		title = jobID
+		title = status.JobID
 	}
 	return domain.ComicHistory{
-		JobID:        jobID,
+		JobID:        status.JobID,
 		Title:        title,
-		StyleMode:    state.StyleMode,
-		ChapterCount: len(state.Chapters),
-		PanelCount:   len(state.Panels),
-		PageCount:    len(state.Pages),
-		CreatedAt:    formatTime(state.CreatedAt),
-		UpdatedAt:    formatTime(state.UpdatedAt),
+		StyleMode:    status.StyleMode,
+		ChapterCount: status.ChapterCount,
+		PanelCount:   status.PanelCount,
+		PageCount:    status.PageCount,
+		State:        status.State,
+		CreatedAt:    formatTime(status.QueuedAt),
+		UpdatedAt:    formatTime(status.UpdatedAt),
 	}
 }
 

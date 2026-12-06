@@ -23,6 +23,7 @@ func newRoleTestConfig(role serverrole.Role) *Config {
 	cfg.Tasks.AllowedServiceAccounts = []string{"web-runner@test-project.iam.gserviceaccount.com"}
 	cfg.Tasks.TaskAudienceURL = "https://ap-story-worker.example.run.app"
 	cfg.Storage.GCSBucket = "ap-story"
+	cfg.Storage.FirestoreDatabase = "job-status"
 	// The image models are required for every role; the text models only for the worker, which writes the script.
 	cfg.AI.ImageModels = []string{"image-test"}
 	cfg.AI.GeminiModels = []string{"gemini-test"}
@@ -41,6 +42,7 @@ func withWebConfig(cfg *Config) *Config {
 	cfg.Auth.GoogleClientSecret = "client-secret"
 	cfg.Auth.AllowedEmails = []string{"user@example.com"}
 	cfg.Auth.AllowedM2MServiceAccounts = []string{"mcp-runner@test-project.iam.gserviceaccount.com"}
+	cfg.Auth.SessionDatabase = "sessions"
 	return cfg
 }
 
@@ -253,3 +255,20 @@ func TestValidateEssentialConfigRequiresPipelineTimeoutUnderDispatchDeadline(t *
 // testDispatchDeadline is the cutoff used in tests. The app holds no default, so it is set
 // explicitly, as in the real deployment configuration.
 const testDispatchDeadline = 30 * time.Minute
+
+// The job status database is needed by both roles (queued and the listing on web, the outcome on
+// the worker). Set to empty, the client would open the (default) database, which no service uses.
+func TestValidateEssentialConfigRequiresFirestoreDatabase(t *testing.T) {
+	for _, role := range []serverrole.Role{serverrole.Web, serverrole.Worker} {
+		cfg := withWebConfig(newRoleTestConfig(role))
+		cfg.Storage.FirestoreDatabase = ""
+		require.ErrorContains(t, cfg.ValidateEssentialConfig(), "FIRESTORE_DATABASE", "role %s", role)
+	}
+}
+
+// A database name cannot be renamed, so sessions and job status never share one.
+func TestValidateEssentialConfigRefusesASharedSessionDatabase(t *testing.T) {
+	cfg := withWebConfig(newRoleTestConfig(serverrole.Web))
+	cfg.Auth.SessionDatabase = cfg.Storage.FirestoreDatabase
+	require.ErrorContains(t, cfg.ValidateEssentialConfig(), "SESSION_FIRESTORE_DATABASE")
+}

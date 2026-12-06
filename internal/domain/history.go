@@ -1,8 +1,11 @@
 package domain
 
-import "github.com/shouni/go-job-kit/paging"
+import "github.com/shouni/go-utils/paging"
 
-// ComicHistory is the summary of one work shown in the history list.
+// ComicHistory is the summary of one work shown in the works listing.
+//
+// Every field comes from the job's status document (JobStatus), so a listing page is one
+// Firestore query and reads no comic_state.json.
 type ComicHistory struct {
 	JobID        string `json:"job_id"`
 	Title        string `json:"title"`
@@ -10,12 +13,26 @@ type ComicHistory struct {
 	ChapterCount int    `json:"chapter_count"`
 	PanelCount   int    `json:"panel_count"`
 	PageCount    int    `json:"page_count"`
-	CreatedAt    string `json:"created_at,omitempty"`
-	UpdatedAt    string `json:"updated_at,omitempty"`
+	// State is the job's progress. The listing shows queued, running and failed works too:
+	// a work appears as soon as it is submitted, and one that failed before its outline is
+	// exactly the one to delete.
+	State     JobState `json:"state,omitempty"`
+	CreatedAt string   `json:"created_at,omitempty"`
+	UpdatedAt string   `json:"updated_at,omitempty"`
+}
+
+// InFlight reports whether the work is queued or running.
+func (h ComicHistory) InFlight() bool {
+	return h.State == JobStateQueued || h.State == JobStateRunning
+}
+
+// Failed reports whether the work's last job failed.
+func (h ComicHistory) Failed() bool {
+	return h.State == JobStateFailed
 }
 
 // PageMeta is the metadata the history list needs for paging.
-// It is go-job-kit's paging.PageMeta (the JSON shape is unchanged).
+// It is go-utils' paging.PageMeta, the same type gcp-kit's jobstatus listings return.
 type PageMeta = paging.PageMeta
 
 // ComicHistoryPage is a paged history list.

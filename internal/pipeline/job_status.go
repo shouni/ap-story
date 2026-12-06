@@ -3,15 +3,17 @@ package pipeline
 import (
 	"context"
 
-	"github.com/shouni/go-job-kit/jobstatus"
+	"github.com/shouni/gcp-kit/jobstatus"
+	kitcomic "github.com/shouni/go-comic-kit/comic"
 
 	"github.com/shouni/ap-story/internal/domain"
 )
 
 // statusRecorder records job status.
 //
-// The re-run guard, carrying over from the previous record and swallowing record failures all live
-// in jobstatus.Recorder; all this provides is assembling the ap-story-specific state.
+// The re-run guard, carrying over the common fields and swallowing record failures all live
+// in jobstatus.Recorder; this assembles the ap-story record from the task (domain.NewJobStatus,
+// the same mapping the web side's queued record uses) and the state a run ends with.
 // With no destination configured the pipeline still works; only the recording is skipped.
 type statusRecorder struct {
 	recorder *jobstatus.Recorder[domain.JobStatus]
@@ -20,7 +22,9 @@ type statusRecorder struct {
 // newStatusRecorder builds a statusRecorder backed by a domain.JobStatusStore.
 // When store is nil, nothing is recorded.
 //
-// domain.JobStatusStore has the same signature as jobstatus.StatusStore, so it can be passed as is.
+// domain.JobStatusStore has the same signature as jobstatus.StatusStore, so it can be passed as
+// is. The Recorder asserts the value it holds for jobstatus.Modifier, so the Firestore store
+// still runs begin in one transaction through the interface.
 func newStatusRecorder(store domain.JobStatusStore) statusRecorder {
 	if store == nil {
 		return statusRecorder{recorder: jobstatus.NewRecorder[domain.JobStatus](nil)}
@@ -46,67 +50,51 @@ func (s statusRecorder) begin(ctx context.Context, task *domain.Task, outputDir 
 	if outputDir == "" {
 		return s.recorder.AlreadySucceeded(ctx, task.JobID)
 	}
-	return s.recorder.Begin(ctx, task.JobID, s.newStatus(task, domain.JobStateRunning),
-		s.carryOutputDir(func(next, _ *domain.JobStatus) {
+	return s.recorder.Begin(ctx, task.JobID, domain.NewJobStatus(*task, domain.JobStateRunning),
+		func(next, prev *domain.JobStatus) {
+			next.CarryFrom(prev)
 			next.OutputDir = outputDir
 			next.Attempts++
-		}))
+		})
 }
 
-// markSucceeded records success.
-func (s statusRecorder) markSucceeded(ctx context.Context, task *domain.Task, title string) {
-	s.record(ctx, task, domain.JobStateSucceeded, func(next, _ *domain.JobStatus) {
-		if title != "" {
-			next.Title = title
-		}
+// markSucceeded records success, with the headline of the state the run ended with.
+func (s statusRecorder) markSucceeded(ctx context.Context, task *domain.Task, state *kitcomic.MangaState) {
+	s.record(ctx, task, domain.JobStateSucceeded, func(next *domain.JobStatus) {
+		next.ApplyState(state)
 	})
 }
 
-// markFailed records failure and its reason.
-func (s statusRecorder) markFailed(ctx context.Context, task *domain.Task, cause error) {
+// markFailed records failure and its reason. state is what the run had when it stopped (nil
+// when it failed before loading or making one); savePartialResults has saved it, so its counts
+// are what the work now holds.
+func (s statusRecorder) markFailed(ctx context.Context, task *domain.Task, state *kitcomic.MangaState, cause error) {
 	if cause == nil {
 		return
 	}
-	s.record(ctx, task, domain.JobStateFailed, func(next, _ *domain.JobStatus) {
+	s.record(ctx, task, domain.JobStateFailed, func(next *domain.JobStatus) {
+		next.ApplyState(state)
 		next.Error = cause.Error()
 	})
 }
 
-// record assembles and saves the state for this record.
+// record assembles and saves the status for this record.
 //
-// Attempts, QueuedAt and Title are carried over from the previous record by the Recorder. OutputDir is
-// an ap-story-specific field that jobstatus.Status lacks, so it is carried over here.
-// apply is called after the carry-over, so it can overwrite with this run's values, as markRunning does.
+// The Recorder carries Attempts, QueuedAt and Title over from the previous record; CarryFrom
+// carries the ap-story fields. apply runs after both, so this run's values win.
 func (s statusRecorder) record(
 	ctx context.Context,
 	task *domain.Task,
 	state domain.JobState,
-	apply func(next, prev *domain.JobStatus),
+	apply func(next *domain.JobStatus),
 ) {
 	if task == nil {
 		return
 	}
-	s.recorder.Record(ctx, task.JobID, s.newStatus(task, state), s.carryOutputDir(apply))
-}
-
-// newStatus assembles the state for this record.
-func (s statusRecorder) newStatus(task *domain.Task, state domain.JobState) domain.JobStatus {
-	return domain.JobStatus{
-		JobID:   task.JobID,
-		Command: string(task.Command),
-		State:   state,
-	}
-}
-
-// carryOutputDir returns a function that carries over the previous OutputDir and then calls apply.
-// OutputDir is an ap-story-specific field that jobstatus.Status lacks, so it is carried over here.
-func (s statusRecorder) carryOutputDir(apply func(next, prev *domain.JobStatus)) func(next, prev *domain.JobStatus) {
-	return func(next, prev *domain.JobStatus) {
-		if prev != nil {
-			next.OutputDir = prev.OutputDir
-		}
+	s.recorder.Record(ctx, task.JobID, domain.NewJobStatus(*task, state), func(next, prev *domain.JobStatus) {
+		next.CarryFrom(prev)
 		if apply != nil {
-			apply(next, prev)
+			apply(next)
 		}
-	}
+	})
 }

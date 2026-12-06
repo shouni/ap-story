@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/shouni/ap-story/internal/adapters/prompts"
 	"github.com/shouni/ap-story/internal/domain"
@@ -272,5 +273,44 @@ func TestEnqueueRecordsQueuedStatusBeforeEnqueueing(t *testing.T) {
 	}
 	if len(order) != 2 || order[0] != "status" || order[1] != "enqueue" {
 		t.Errorf("order = %v, want [status enqueue]", order)
+	}
+}
+
+// A render or a regeneration queued on a work must not blank the listing's row. The queued record
+// replaces the whole document, so it carries the headline, the kind and queued_at (which orders
+// the listing) from the previous record, and starts the attempt count again for the new command.
+func TestQueuedRecordKeepsTheWorksHeadline(t *testing.T) {
+	t.Parallel()
+
+	const jobID = "c-20261206-030000-000000000001"
+	queuedAt := time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)
+	var prev domain.JobStatus
+	prev.JobID = jobID
+	prev.Command = string(domain.TaskCommandComposeComic)
+	prev.State = domain.JobStateSucceeded
+	prev.Title = "夜明けのデプロイ"
+	prev.Attempts = 1
+	prev.QueuedAt = queuedAt
+	prev.Kind = domain.JobKindComic
+	prev.OutputDir = "gs://bucket/comics/" + jobID
+	prev.StyleMode = "cel_graphic"
+	prev.ChapterCount, prev.PanelCount, prev.PageCount = 2, 12, 0
+
+	status := &fakeJobStatusStore{saved: []domain.JobStatus{prev}}
+	h := newTestHandlerWithJobStatus(t, &fakeTaskQueue{}, status)
+
+	// generate_design_sheet on a work: the kind must stay comic, or the work leaves the listing.
+	for _, command := range []domain.TaskCommand{domain.TaskCommandRenderComic, domain.TaskCommandGenerateDesignSheet} {
+		req := httptest.NewRequest(http.MethodPost, "/jobs/"+jobID+"/regenerate", nil)
+		h.recordQueuedStatus(req, domain.Task{JobID: jobID, Command: command})
+
+		got := status.saved[len(status.saved)-1]
+		want := prev
+		want.Command = string(command)
+		want.State = domain.JobStateQueued
+		want.Attempts = 0
+		if got != want {
+			t.Errorf("%s: queued record = %+v\nwant %+v", command, got, want)
+		}
 	}
 }

@@ -14,8 +14,9 @@ English | [日本語](README.ja.md)
 
 It reads a manuscript (a URL or text) and, through [go-comic-kit](https://github.com/shouni/go-comic-kit)
 operations, generates "chapters → name (script) → panel images → page images" as asynchronous jobs.
-Artifacts and the state document (`comic_state.json`) live in GCS, and job progress
-(`queued` / `running` / `succeeded` / `failed`) is recorded in `status.json` under the same prefix.
+Artifacts and the state document (`comic_state.json`) live in GCS. Job progress
+(`queued` / `running` / `succeeded` / `failed`) is one Firestore document per job (collection `ap-story`),
+which also carries what the works list shows, so the list is a Firestore query.
 
 * **The script and the images are separate stages.** The web form makes only the chapters and the name;
   image generation starts on the work's detail page, once the panel count is visible.
@@ -46,7 +47,8 @@ One image is deployed, by `SERVER_ROLE`, as **two services: the web face (public
 | `SERVER_ROLE` | `web` / `worker` / `both` (`both` is for local development). **Unset or unknown values are a startup error.** Only the faces the role serves are assembled, and only their routes are registered. |
 | `GCP_PROJECT_ID` | GCP project ID. Gemini is called through Vertex AI. Running locally requires ADC. |
 | `GCP_LOCATION_ID` | Region of the Cloud Tasks queue (e.g. `asia-northeast1`). There is no default; unset is a startup error. |
-| `STORY_BUCKET` | GCS bucket **name** for artifacts, state and progress (without `gs://`; it is stripped if present). |
+| `STORY_BUCKET` | GCS bucket **name** for artifacts and state (without `gs://`; it is stripped if present). |
+| `FIRESTORE_DATABASE` | Firestore **database** holding job progress (Default: `job-status`, shared by the sibling services; ap-story uses the `ap-story` collection, a constant in the code). The web face records `queued` and lists works, the worker records the outcome, so both runtime SAs need `roles/datastore.user`. Empty is a startup error. |
 
 **Required on the web face (`web` / `both`)**
 
@@ -58,7 +60,7 @@ One image is deployed, by `SERVER_ROLE`, as **two services: the web face (public
 | `WORKER_URL` | URL of the worker **service**. Do not include a path. |
 | `TASK_CALLER_SERVICE_ACCOUNT_EMAIL` | The caller SA put on tasks. **Cloud Tasks issues the token**; this process signs nothing. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth client. |
-| `SESSION_FIRESTORE_DATABASE` / `SESSION_FIRESTORE_COLLECTION` | Firestore holding sessions (both default to `sessions`). Firestore is used only for sessions; job progress is in GCS. |
+| `SESSION_FIRESTORE_DATABASE` / `SESSION_FIRESTORE_COLLECTION` | Firestore holding sessions (both default to `sessions`). The database must differ from `FIRESTORE_DATABASE` (startup fails otherwise): a database name cannot be changed later. |
 | `ALLOWED_EMAILS` / `ALLOWED_DOMAINS` | Who may log in (comma-separated). **If both are empty, the service does not start.** |
 | `ALLOWED_M2M_SERVICE_ACCOUNTS` | SAs allowed when machines (such as the MCP gateway) call with an OIDC Bearer token (comma-separated). Empty means the service does not start. |
 
@@ -135,9 +137,9 @@ and they are registered regardless of role.
 | `GET` | `/compose/design-sheet` | Standalone design-sheet form. `?character_id=` preselects a character |
 | `GET` | `/comic-options` | The script modes and art-style modes (with descriptions of their use) and model lists (the head is the default) a generation job can specify, with `langs` and `aspect_ratios`. A script mode also lists its format (`cast`, `max_chapters`, `max_panels`) when it declares one. It is the allowlist at enqueue itself, the same content as the form's `<select>` |
 | `POST` | `/jobs` | Enqueue a job. A form body is the screen, a JSON body a machine. `command` is `compose_comic` (when omitted) or `generate_design_sheet`. The server mints the job ID. Accepted with `202` and `Location: /jobs/{jobID}` |
-| `GET` | `/jobs` | Works (`compose_comic` jobs), newest first. `?page=` (20 per page). Browsers get the list page, `Accept: application/json` gets the list of states |
+| `GET` | `/jobs` | Works (every job except standalone design sheets), newest submission first. `?page=` (20 per page). One Firestore query plus a count; no `comic_state.json` is read. Works that are `queued` / `running` / `failed` are listed too, with `state`; one without a title yet shows its job ID. Browsers get the list page, `Accept: application/json` gets `items` and the paging fields |
 | `GET` | `/jobs/{jobID}` | One job, at the same URL from enqueue to delete. Browsers get the detail page (panel and page generation buttons, the script tab, individual regeneration). JSON gets the progress and, when the state can be read, the contents of `comic_state.json` under `comic`. Design-sheet jobs get the progress only |
-| `DELETE` | `/jobs/{jobID}` | Delete all artifacts together (`204`). The screen's delete button also sends DELETE via fetch |
+| `DELETE` | `/jobs/{jobID}` | Delete all artifacts and the job's progress document together (`204`). The screen's delete button also sends DELETE via fetch |
 | `GET` | `/jobs/{jobID}/script` | Returns only the editable part of the script (chapter headings and each panel's dialogue). No generation records or prompts |
 | `PUT` | `/jobs/{jobID}/script` | Save the script. Only the dialogue's text, speaker and kind can be replaced; **adding, removing or reordering panels is rejected.** The pages to recompose are returned in `affected_pages`. `409` while the job is `queued` / `running` |
 | `POST` | `/jobs/{jobID}/regenerate` | Enqueue a regeneration job (a `command` other than `compose_comic`, and its parameters). The URL's `job_id` is used and the body's value is ignored. `202` and `Location` |
@@ -239,8 +241,7 @@ all use the recorded choices, so one work never switches to a different model or
 ```
 gs://{STORY_BUCKET}/
 ├── comics/{jobID}/                    # prefix per comic job
-│   ├── comic_state.json               # MangaState (the history and detail pages read this)
-│   ├── status.json                    # progress (queued / running / succeeded / failed)
+│   ├── comic_state.json               # MangaState (the detail page reads this)
 │   └── images/
 │       ├── panel_{panelID}.png        # panel image (stable path tied to the panel ID, overwritten)
 │       └── comic_page_{N}.png         # page image
@@ -251,9 +252,44 @@ gs://{STORY_BUCKET}/
 ```
 
 `{tag}` is the character ID (for a composed sheet, several IDs joined), and `{jobID}` is unique per
-generation call, so regenerating the same character never overwrites past results. The history list is
-a listing of `comics/*/comic_state.json`; standalone design-sheet jobs appear under `/characters/{characterID}`.
+generation call, so regenerating the same character never overwrites past results. Standalone
+design-sheet jobs appear under `/characters/{characterID}`, not in the works list.
+Jobs made before progress moved to Firestore still have a `comics/{jobID}/status.json`; nothing reads it
+any more (see "Job progress and the works list").
 Images are never served by the app directly; it 302-redirects to a signed URL.
+
+**Job progress and the works list**
+
+Progress lives in Firestore: database `FIRESTORE_DATABASE`, collection `ap-story`, one document per
+job ID (gcp-kit's `jobstatus`). Besides the state it carries the works list's headline — `kind`
+(`comic` / `design_sheet`), `title`, `style_mode`, `chapter_count` / `panel_count` / `page_count` — so a list
+page is one query (`kind == "comic"`, ordered by `queued_at` descending) and one count. The title and the
+counts are known only after a run; the worker writes them from the state the run ended with, on failure too.
+`queued_at` is the job's first submission and is kept when later commands are queued on the same job, so
+rendering a work does not move it in the list.
+
+The query needs a composite index on the `ap-story` collection: `kind` ascending, `queued_at` descending.
+It is defined in the infrastructure's Terraform. The Firestore emulator does not enforce indexes, so a
+missing one shows only once deployed (the list answers 500).
+
+**Backfilling jobs made before the move (one-off)**
+
+Jobs created while progress was in `status.json` have no Firestore document and do not appear in the list
+until one is created. `cmd/backfill-status` lists `comics/` and `design-jobs/`, builds the document the
+service would hold from `status.json` and `comic_state.json` (`queued_at` from the creation time in the job
+ID), and **creates it only when it is missing** (Firestore `Create`, so it never overwrites and is safe to
+run again). It is a dry run unless `-apply` is given. It is not built into the image.
+
+```bash
+# dry run: prints one line per job (create / exists / skip / error) and a summary; writes nothing
+go run ./cmd/backfill-status -project "$GCP_PROJECT_ID" -bucket "$STORY_BUCKET"
+# create the missing documents
+go run ./cmd/backfill-status -project "$GCP_PROJECT_ID" -bucket "$STORY_BUCKET" -apply
+```
+
+`-database` defaults to `$FIRESTORE_DATABASE` or `job-status`; `-jobs id1,id2` limits the run. It uses
+Application Default Credentials, which need read access to the bucket and `roles/datastore.user` (a dry run
+only reads).
 
 ---
 
@@ -268,22 +304,23 @@ sequenceDiagram
     participant Worker as Worker face (private)
     participant Gemini as Vertex AI
     participant Store as GCS
+    participant Status as Firestore (progress)
     participant Slack as Slack
 
     Note over User, Slack: 1. Make the script (command=compose_comic, stop_after_script)
     User->>Web: POST /jobs (manuscript, script mode, art-style mode, text model)
     Web->>Web: Mint the job ID
-    Web->>Store: Record queued in status.json
+    Web->>Status: Record queued (headline carried over)
     Note right of Web: **Before the enqueue.** In reverse, the worker reads the previous succeeded and drops the submission
     Web->>Tasks: enqueue(Task)
     Web-->>User: 202 Accepted (Location: /jobs/{jobID})
     Tasks->>Worker: POST /tasks/generate (OIDC)
-    Worker->>Store: Read status.json, record running
+    Worker->>Status: Read progress, record running (one transaction)
     Worker->>Gemini: Chapters → each chapter's script
     Gemini-->>Worker: Chapters and panels (dialogue, composition)
     Worker->>Store: Write comic_state.json
     Note right of Worker: **No images yet**
-    Worker->>Store: Record succeeded (with the title)
+    Worker->>Status: Record succeeded (title, style and counts from the state)
     Worker->>Slack: Completion notice (with a link to the detail page)
 
     Note over User, Slack: 2. Check the script, make panels and pages (command=render_comic)
@@ -291,7 +328,7 @@ sequenceDiagram
     Web->>Store: Read comic_state.json
     Web-->>User: Show the script (panel count and image model picker)
     User->>Web: POST /jobs/{jobID}/regenerate (render_comic, model_override)
-    Web->>Store: Record queued
+    Web->>Status: Record queued
     Web->>Tasks: enqueue(Task)
     Web-->>User: 202 Accepted
     Tasks->>Worker: POST /tasks/generate (OIDC)
@@ -307,7 +344,7 @@ sequenceDiagram
     end
     Worker->>Store: Write comic_state.json
     Note right of Worker: Even on a failure midway, the state so far is saved before the failure is recorded
-    Worker->>Store: Record succeeded
+    Worker->>Status: Record succeeded (counts from the state)
     Worker->>Slack: Completion notice
 
     Note over User, Slack: 3. View and fix
@@ -325,6 +362,7 @@ ap-story/
 ├── main.go                  # entry point (starts the server)
 ├── Dockerfile               # scratch image (static binary only)
 ├── cloudbuild.yaml          # build and deploy to the two services
+├── cmd/backfill-status/     # one-off: create Firestore progress documents for jobs made before the move (not in the image)
 ├── assets/                  # embedded (prompts/outline and chapter *.md, prompts/styles.json, templates/*.html, static/)
 └── internal/
     ├── config/              # loading environment variables and per-role validation
@@ -333,7 +371,7 @@ ap-story/
     ├── domain/              # Task and commands, job IDs, progress, port definitions (Pipeline / TaskQueue / ComicRepository / Notifier / JobStatusStore)
     ├── app/                 # DI container
     ├── builder/             # assembling external dependencies and handlers (per role)
-    ├── repository/          # reading and writing comic_state.json and status.json, history list, deletion
+    ├── repository/          # reading and writing comic_state.json, the works list (Firestore query), deletion
     ├── pipeline/            # the worker itself: the Runner in pipeline.go builds the Lifecycle, planner.go picks the stage sequence from the command, and each stage is a step_*.go
     └── adapters/            # go-comic-kit Operations / Cloud Tasks / Slack / characters.json / prompts (prompts/)
 ```

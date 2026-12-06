@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	kitcomic "github.com/shouni/go-comic-kit/comic"
 
@@ -67,6 +68,12 @@ func (r *ComicRepository) cleanupDesignJobState(ctx context.Context, jobID strin
 	if exists, err := r.store.Exists(ctx, designStatePath); err == nil && exists {
 		if _, err := remoteio.DeletePrefix(ctx, r.store, designJobDir); err != nil {
 			return fmt.Errorf("failed to delete the state of standalone design-sheet job %q: %w", jobID, err)
+		}
+		// The job is gone with its image and state; its status document would otherwise stay in
+		// Firestore with nothing pointing at it. The image is already deleted, so a failure here
+		// is only logged.
+		if err := r.deleteStatus(ctx, jobID); err != nil {
+			slog.WarnContext(ctx, "deleted the design-sheet job but not its status", "job_id", jobID, "error", err)
 		}
 		return nil
 	}
