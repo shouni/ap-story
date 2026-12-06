@@ -71,6 +71,9 @@ func buildOperations(
 		DesignSheetPrompt:   prompts.DesignPrompt{Styles: styles},
 		PanelPrompt:         prompts.PanelPrompt{Styles: styles},
 		PagePrompt:          prompts.PagePrompt{Styles: styles},
+		// The kit plans a generated chapter's page layouts before its panels are drawn, so
+		// each panel is drawn at its slot's shape; the weights are this service's vocabulary.
+		PanelWeigher: prompts.PanelWeigher{},
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to initialize go-comic-kit: %w", err)

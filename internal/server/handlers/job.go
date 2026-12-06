@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	kitcomic "github.com/shouni/go-comic-kit/comic"
+	kitports "github.com/shouni/go-comic-kit/ports"
 	"github.com/shouni/go-serve-kit/respond"
 
 	"github.com/shouni/ap-story/internal/domain"
@@ -84,6 +86,38 @@ func parseListKind(r *http.Request) (domain.JobKind, error) {
 type jobDocument struct {
 	domain.JobStatus
 	Comic any `json:"comic,omitempty"`
+	// PageComposition is how the work's pages are composed: "model" (the image model, also
+	// what a work that records nothing means) or "layout" (laid out and lettered in code).
+	PageComposition string `json:"page_composition,omitempty"`
+	// SlotAspectRatios maps a panel ID to the ratio it is drawn at because its page has a
+	// recorded layout (the nearest accepted ratio to its slot). A panel not listed is drawn at
+	// the work's ratio.
+	SlotAspectRatios map[string]string `json:"slot_aspect_ratios,omitempty"`
+}
+
+// pageComposition returns the work's effective page composition.
+func pageComposition(state *kitcomic.MangaState) string {
+	if state.IsKeyframes() {
+		return ""
+	}
+	if state.PageComposition == "" {
+		return kitcomic.PageCompositionModel
+	}
+	return state.PageComposition
+}
+
+// slotAspectRatios returns the ratio of every panel drawn at its slot's shape (kitports.SlotAspectRatio).
+func slotAspectRatios(state *kitcomic.MangaState) map[string]string {
+	var out map[string]string
+	for _, p := range state.Panels {
+		if ratio, ok := kitports.SlotAspectRatio(state, p.ID, state.AspectRatio); ok {
+			if out == nil {
+				out = make(map[string]string)
+			}
+			out[p.ID] = ratio
+		}
+	}
+	return out
 }
 
 // Job returns one job (GET /jobs/{jobID}).
@@ -105,7 +139,12 @@ func (h *Handler) Job(w http.ResponseWriter, r *http.Request) {
 	if respond.WantsJSON(w, r) {
 		switch {
 		case err == nil:
-			respond.JSON(w, r, http.StatusOK, jobDocument{JobStatus: completedStatus(jobID, status), Comic: state})
+			respond.JSON(w, r, http.StatusOK, jobDocument{
+				JobStatus:        completedStatus(jobID, status),
+				Comic:            state,
+				PageComposition:  pageComposition(state),
+				SlotAspectRatios: slotAspectRatios(state),
+			})
 		case status != nil && errors.Is(err, domain.ErrStateNotFound):
 			respond.JSON(w, r, http.StatusOK, *status)
 		default:

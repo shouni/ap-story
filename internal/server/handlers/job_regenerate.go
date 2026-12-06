@@ -44,8 +44,8 @@ func (h *Handler) JobRegenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if task.Command == domain.TaskCommandComposeKeyframes {
-		respond.ErrorJSON(w, r, http.StatusBadRequest, "compose_keyframes is not a regenerate command; use POST /jobs instead")
+	if task.Command == domain.TaskCommandComposeKeyframes || task.Command == domain.TaskCommandComposeComicScript {
+		respond.ErrorJSON(w, r, http.StatusBadRequest, fmt.Sprintf("%s is not a regenerate command; use POST /jobs instead", task.Command))
 		return
 	}
 
@@ -93,6 +93,11 @@ func (h *Handler) commandFitsTheWork(w http.ResponseWriter, r *http.Request, tas
 	}
 	if state.IsKeyframes() {
 		respond.ErrorJSON(w, r, http.StatusBadRequest, fmt.Sprintf("キーフレームにはページも台本もないため %s は使えません（コマは regenerate_panel で作り直してください）", task.Command))
+		return false
+	}
+	if state.IsProvidedScript() && task.Command == domain.TaskCommandRegenerateChapterScript {
+		// A generated chapter would replace the caller's panels, page breaks and layouts.
+		respond.ErrorJSON(w, r, http.StatusBadRequest, "持ち込み台本の作品では台本を生成し直せません（セリフは PUT /jobs/{jobID}/script で直してください）")
 		return false
 	}
 	return true

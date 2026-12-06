@@ -2,31 +2,19 @@ package prompts
 
 import (
 	"cmp"
-	"math"
 	"slices"
 	"strings"
 
 	"github.com/shouni/go-comic-kit/comic"
+	"github.com/shouni/go-comic-kit/ports"
 )
 
 // The position within a tier. Pages read right to left, so lower-numbered panels go on the right.
 const (
-	columnFull  = "FULL"
-	columnRight = "RIGHT"
-	columnLeft  = "LEFT"
-)
-
-const (
-	// fullWidthWeight is the minimum weight for a full-width feature panel. A panel with no staging is 1.0.
-	fullWidthWeight = 1.5
-	// widthTiltWeight is the weight difference that tilts a tier to 60:40. Below it, the split is even.
-	widthTiltWeight = 0.5
-	// How many times the even share a tier's height may swing to. An extreme strip leaves no room for the art.
-	minTierShare = 0.7
-	maxTierShare = 1.7
-	// companionShare is how much the partner panel in the same tier contributes to the tier's height.
-	// Deciding by the taller one alone squashes a two-panel tier to the height of a one-panel tier.
-	companionShare = 0.3
+	columnFull   = "FULL"
+	columnRight  = "RIGHT"
+	columnCenter = "CENTER"
+	columnLeft   = "LEFT"
 )
 
 // panelPlacement is the placement of one panel. Tier is the 1-based tier number.
@@ -50,41 +38,115 @@ type tierView struct {
 // Long shots, shouts, scene changes and panels with many speech bubbles ask for more area, and are packed into tiers.
 // With a uniform two-column grid, the wide panel that always opens a chapter is squashed to half width,
 // and the silent close-ups meant to make a pause sit at the same size as the key panels.
+//
+// The geometry is go-comic-kit's (comic.PlanPageLayout, which the kit also runs when a chapter
+// is written, with PanelWeigher's weights); this side owns only what a shot is called and how
+// much it weighs. A page whose layout the kit hands over (PagePromptData.Layout) is placed by
+// that layout instead (placementsFor).
 func planPageLayout(panels []comic.Panel) []panelPlacement {
-	n := len(panels)
-	switch n {
-	case 0:
-		return nil
-	case 1:
-		return []panelPlacement{{Tier: 1, Tiers: 1, Column: columnFull, Width: 100, Height: 100}}
+	ids := make([]string, len(panels))
+	for i := range panels {
+		ids[i] = panels[i].ID
 	}
+	return placementsFor(comic.PlanPageLayout(0, ids, panelWeights(panels)), panels)
+}
 
-	weights := make([]float64, n)
+// panelWeights weighs every panel of a page, in order.
+func panelWeights(panels []comic.Panel) []float64 {
+	weights := make([]float64, len(panels))
 	for i := range panels {
 		var prev *comic.Panel
 		if i > 0 {
 			prev = &panels[i-1]
 		}
-		weights[i] = panelWeight(&panels[i], prev, i == n-1)
+		weights[i] = panelWeight(&panels[i], prev, i == len(panels)-1)
 	}
+	return weights
+}
 
-	tiers := packTiers(chooseFullWidth(weights))
-	heights := tierHeights(tiers, weights)
-
-	out := make([]panelPlacement, n)
-	for t, tier := range tiers {
-		widths := tierWidths(tier, weights)
-		for pos, idx := range tier {
-			out[idx] = panelPlacement{
-				Tier:   t + 1,
-				Tiers:  len(tiers),
-				Column: columnOf(pos, len(tier)),
-				Width:  widths[pos],
-				Height: heights[t],
+// placementsFor turns a tier layout into one placement per panel, in the panels' order.
+// Widths within a tier and the tiers' heights become percentages that total 100. A layout that
+// does not cover exactly these panels (a page edited since it was planned) is planned again.
+func placementsFor(layout comic.PageLayout, panels []comic.Panel) []panelPlacement {
+	index := make(map[string]int, len(panels))
+	for i := range panels {
+		index[panels[i].ID] = i
+	}
+	out := make([]panelPlacement, len(panels))
+	placed := 0
+	heights := make([]float64, len(layout.Tiers))
+	for t, tier := range layout.Tiers {
+		heights[t] = evenIfZero(tier.Height)
+	}
+	tierPct := percentages(heights)
+	for t, tier := range layout.Tiers {
+		widths := make([]float64, len(tier.Slots))
+		for s, slot := range tier.Slots {
+			widths[s] = evenIfZero(slot.Width)
+		}
+		widthPct := percentages(widths)
+		for s, slot := range tier.Slots {
+			i, ok := index[slot.PanelID]
+			if !ok || out[i].Tier != 0 {
+				return planPageLayout(panels)
 			}
+			out[i] = panelPlacement{
+				Tier:   t + 1,
+				Tiers:  len(layout.Tiers),
+				Column: columnOf(s, len(tier.Slots)),
+				Width:  widthPct[s],
+				Height: tierPct[t],
+			}
+			placed++
 		}
 	}
+	if placed != len(panels) {
+		return planPageLayout(panels)
+	}
+	if len(panels) == 1 {
+		out[0] = panelPlacement{Tier: 1, Tiers: 1, Column: columnFull, Width: 100, Height: 100}
+	}
 	return out
+}
+
+// evenIfZero reads a layout weight: 0 means an even share.
+func evenIfZero(w float64) float64 {
+	if w <= 0 {
+		return 1
+	}
+	return w
+}
+
+// percentages rounds relative weights to whole percentages totalling 100, the remainder going
+// to the largest fractional parts. Weights that are already whole percentages (a planned
+// layout's) come back unchanged.
+func percentages(weights []float64) []int {
+	if len(weights) == 0 {
+		return nil
+	}
+	sum := 0.0
+	for _, w := range weights {
+		sum += w
+	}
+	pct := make([]int, len(weights))
+	frac := make([]float64, len(weights))
+	assigned := 0
+	for i, w := range weights {
+		exact := w / sum * 100
+		pct[i] = int(exact)
+		frac[i] = exact - float64(pct[i])
+		assigned += pct[i]
+	}
+	order := make([]int, len(weights))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(frac[b], frac[a]) })
+	for i := 0; assigned < 100; i++ {
+		pct[order[i%len(order)]]++
+		assigned++
+	}
+	return pct
 }
 
 // mirrorColumns swaps left and right in place, for a page read left to right. The plan itself
@@ -114,16 +176,30 @@ func groupTiers(layout []panelPlacement) []tierView {
 	return views
 }
 
-// columnOf decides left or right from the position within the tier. A tier with one panel is full width.
+// columnOf decides the side from the position within the tier. A tier with one panel is full
+// width; a provided script's three-panel tier has a center panel.
 func columnOf(pos, inTier int) string {
 	switch {
 	case inTier == 1:
 		return columnFull
 	case pos == 0:
 		return columnRight
-	default:
+	case pos == inTier-1:
 		return columnLeft
+	default:
+		return columnCenter
 	}
+}
+
+// PanelWeigher hands go-comic-kit this service's panel weights (ports.PanelWeigher), so the
+// layout the kit plans when a chapter is written is the one the page prompt would plan.
+type PanelWeigher struct{}
+
+var _ ports.PanelWeigher = PanelWeigher{}
+
+// PanelWeight returns how much area a panel wants (see panelWeight).
+func (PanelWeigher) PanelWeight(panel, previous *comic.Panel, last bool) float64 {
+	return panelWeight(panel, previous, last)
 }
 
 // panelWeight is the area a panel wants. A panel with no staging is 1.0, adjusted up or down from there.
@@ -183,147 +259,4 @@ func hasImpactLine(panel *comic.Panel) bool {
 		}
 	}
 	return false
-}
-
-// chooseFullWidth picks the full-width panels in order of weight.
-func chooseFullWidth(weights []float64) []bool {
-	n := len(weights)
-	order := make([]int, n)
-	for i := range order {
-		order[i] = i
-	}
-	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(weights[b], weights[a]) })
-
-	limit := maxFullWidth(n)
-	count := 0
-	for _, i := range order {
-		if count >= limit || weights[i] < fullWidthWeight {
-			break
-		}
-		count++
-	}
-	// With an odd number of half-width panels, the leftover one's tier ends up full width anyway and only adds a tier. Keep the count even.
-	if (n-count)%2 == 1 {
-		if count < limit {
-			count++
-		} else {
-			count--
-		}
-	}
-
-	full := make([]bool, n)
-	for _, i := range order[:count] {
-		full[i] = true
-	}
-	return full
-}
-
-// maxFullWidth caps the full-width panels on one page. The more there are, the more the page becomes a stack of horizontal strips.
-func maxFullWidth(n int) int {
-	if n == 3 {
-		return 1
-	}
-	return 2
-}
-
-// packTiers packs the panels into tiers, keeping their order. A full-width panel gets a tier of its own.
-func packTiers(full []bool) [][]int {
-	var tiers [][]int
-	for i := 0; i < len(full); {
-		if !full[i] && i+1 < len(full) && !full[i+1] {
-			tiers = append(tiers, []int{i, i + 1})
-			i += 2
-			continue
-		}
-		tiers = append(tiers, []int{i}) // a half-width panel with no partner is promoted to full width
-		i++
-	}
-	return tiers
-}
-
-// tierWidths returns the widths (%) within a tier. It tilts to 60:40 only when the weights differ.
-func tierWidths(tier []int, weights []float64) []int {
-	if len(tier) == 1 {
-		return []int{100}
-	}
-	if len(tier) != 2 {
-		widths := make([]int, len(tier))
-		for i := range widths {
-			widths[i] = 100 / len(tier)
-		}
-		return widths
-	}
-	switch diff := weights[tier[0]] - weights[tier[1]]; {
-	case diff >= widthTiltWeight:
-		return []int{60, 40}
-	case -diff >= widthTiltWeight:
-		return []int{40, 60}
-	default:
-		return []int{50, 50}
-	}
-}
-
-// tierHeights distributes the tiers' heights (%) by weight. The total is always 100.
-func tierHeights(tiers [][]int, weights []float64) []int {
-	count := len(tiers)
-	if count == 1 {
-		return []int{100}
-	}
-
-	shares := make([]float64, count)
-	total := 0.0
-	for i, tier := range tiers {
-		sum, top := 0.0, 0.0
-		for _, idx := range tier {
-			sum += weights[idx]
-			top = math.Max(top, weights[idx])
-		}
-		shares[i] = top + companionShare*(sum-top)
-		total += shares[i]
-	}
-
-	// Limit the swing from the even share, then normalise.
-	even := 1.0 / float64(count)
-	sum := 0.0
-	for i := range shares {
-		shares[i] = math.Min(math.Max(shares[i]/total, even*minTierShare), even*maxTierShare)
-		sum += shares[i]
-	}
-
-	return distributePercent(shares, sum, count)
-}
-
-// distributePercent rounds the shares to percentages in steps. The remainder goes to the tiers with the
-// largest fractional parts, so the total is always 100 (if rounding left page height over, it would become a blank strip).
-func distributePercent(shares []float64, sum float64, count int) []int {
-	step := 5
-	if count > 20 {
-		step = 1
-	}
-	units := 100 / step
-
-	pct := make([]int, count)
-	frac := make([]float64, count)
-	assigned := 0
-	for i, share := range shares {
-		exact := share / sum * float64(units)
-		pct[i] = int(exact)
-		frac[i] = exact - float64(pct[i])
-		assigned += pct[i]
-	}
-
-	order := make([]int, count)
-	for i := range order {
-		order[i] = i
-	}
-	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(frac[b], frac[a]) })
-	for i := 0; assigned < units; i++ {
-		pct[order[i%count]]++
-		assigned++
-	}
-
-	for i := range pct {
-		pct[i] *= step
-	}
-	return pct
 }
