@@ -560,3 +560,25 @@ func TestPanelPromptKeepsRoomForLetteringOnlyOnLaidOutPages(t *testing.T) {
 		t.Errorf("en layout prompt does not start at the top left:\n%s", en)
 	}
 }
+
+// A keyframe edit keeps the still full-bleed; a comic panel's edit is unchanged.
+func TestPanelEditForAKeyframeKeepsItFullBleed(t *testing.T) {
+	t.Parallel()
+	p := testPanelPrompt(t)
+	wantSystem, wantUser, wantNegative, _ := p.BuildPanelEdit("smile")
+	system, user, negative, err := p.BuildPanelEditFor(&ports.PanelEditPromptData{EditPrompt: "smile", Purpose: comic.PurposeComic})
+	if err != nil || system != wantSystem || user != wantUser || negative != wantNegative {
+		t.Errorf("a comic panel's edit changed: %q / %q / %q (%v)", system, user, negative, err)
+	}
+
+	system, user, negative, err = p.BuildPanelEditFor(&ports.PanelEditPromptData{EditPrompt: "smile", Purpose: comic.PurposeKeyframes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(user, "manga panel") || !strings.Contains(user, "full-bleed") || !strings.HasSuffix(user, "smile") {
+		t.Errorf("keyframe edit instruction = %q", user)
+	}
+	if system != keyframeSystemPrompt || !strings.Contains(negative, "panel border") {
+		t.Errorf("keyframe edit system / negative = %q / %q", system, negative)
+	}
+}
