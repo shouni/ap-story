@@ -65,6 +65,11 @@ func (DuplicateStateStep) Execute(ctx context.Context, pc *Context) error {
 		}
 	}
 
+	// The manuscript is the same song's; a missing one (an older work) is normal.
+	if err := pc.Copier.Copy(ctx, domain.ManuscriptPath(sourceDir), domain.ManuscriptPath(pc.OutputDir)); err != nil {
+		slog.InfoContext(ctx, "no manuscript copied", "source_job_id", pc.Task.SourceJobID, "error", err)
+	}
+
 	now := time.Now().UTC()
 	manga.ID = pc.Task.JobID
 	manga.Lang = pc.Task.Lang

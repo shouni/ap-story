@@ -135,12 +135,13 @@ and they are registered regardless of role.
 | `GET` | `/` | Home page (shows a few recent works) |
 | `GET` | `/compose` | Script generation form. Choose the script mode, art-style mode, text model, dialogue language, image ratio and cast. **The image model is chosen on the work's detail page** |
 | `GET` | `/compose/design-sheet` | Standalone design-sheet form. `?character_id=` preselects a character |
-| `GET` | `/comic-options` | The script modes and art-style modes (with descriptions of their use) and model lists (the head is the default) a generation job can specify, with `langs` and `aspect_ratios`. A script mode also lists its format (`cast`, `max_chapters`, `max_panels`) when it declares one. It is the allowlist at enqueue itself, the same content as the form's `<select>` |
-| `POST` | `/jobs` | Enqueue a job. A form body is the screen, a JSON body a machine. `command` is `compose_comic` (when omitted) or `generate_design_sheet`. The server mints the job ID. Accepted with `202` and `Location: /jobs/{jobID}` |
-| `GET` | `/jobs` | Works (every job except standalone design sheets), newest submission first. `?page=` (20 per page). One Firestore query plus a count; no `comic_state.json` is read. Works that are `queued` / `running` / `failed` are listed too, with `state`; one without a title yet shows its job ID. Browsers get the list page, `Accept: application/json` gets `items` and the paging fields |
+| `GET` | `/comic-options` | The script modes and art-style modes (with descriptions of their use) and model lists (the head is the default) a generation job can specify, with `langs` and `aspect_ratios`, plus `keyframe_aspect_ratios` and `max_keyframe_cuts` for `compose_keyframes`. A script mode also lists its format (`cast`, `max_chapters`, `max_panels`) when it declares one. It is the allowlist at enqueue itself, the same content as the form's `<select>` |
+| `POST` | `/jobs` | Enqueue a job. A form body is the screen, a JSON body a machine. `command` is `compose_comic` (when omitted) or `generate_design_sheet`, or `compose_keyframes` (JSON only; a cut list, see below). The server mints the job ID. The JSON body is limited to 64 KiB. Accepted with `202` and `Location: /jobs/{jobID}` |
+| `GET` | `/jobs` | Works (every job except standalone design sheets), newest submission first. `?page=` (20 per page). One Firestore query plus a count; no `comic_state.json` is read. Works that are `queued` / `running` / `failed` are listed too, with `state`; one without a title yet shows its job ID. Browsers get the list page, `Accept: application/json` gets `items` and the paging fields. `?kind=keyframes` lists the keyframe sets instead (`compose_keyframes`); any other `kind` is a 400 |
 | `GET` | `/jobs/{jobID}` | One job, at the same URL from enqueue to delete. Browsers get the detail page (panel and page generation buttons, the script tab, individual regeneration). JSON gets the progress and, when the state can be read, the contents of `comic_state.json` under `comic`. Design-sheet jobs get the progress only |
 | `DELETE` | `/jobs/{jobID}` | Delete all artifacts and the job's progress document together (`204`). The screen's delete button also sends DELETE via fetch |
 | `GET` | `/jobs/{jobID}/script` | Returns only the editable part of the script (chapter headings and each panel's dialogue). No generation records or prompts |
+| `GET` | `/jobs/{jobID}/panels` | JSON only, for machines (a video pipeline): every panel in script order — `panel_id`, `source_id` (the cut ID of a keyframe), `chapter_id`, `image_uri` (`gs://`) and `image_url` (`/jobs/{jobID}/images/...`, a redirect to a signed URL; both empty until drawn), `aspect_ratio` (as requested, else the work's), `image_size`, `shot`, `characters` (`character_id`, `prominence`) and `lyrics` — each sung line (`kind: "lyric"`) as `{"text", "line_index"}`, where `line_index` is the zero-based line of the manuscript with the same text after trimming, or `null`. The top level has `job_id`, `title`, `purpose` (`comic` / `keyframes`), `aspect_ratio` and `manuscript`: `kept`, `none` (a URL source, a keyframe set or an older work: every index is `null`) or `unreadable` |
 | `PUT` | `/jobs/{jobID}/script` | Save the script. Only the dialogue's text, speaker and kind can be replaced; **adding, removing or reordering panels is rejected.** The pages to recompose are returned in `affected_pages`. `409` while the job is `queued` / `running` |
 | `POST` | `/jobs/{jobID}/regenerate` | Enqueue a regeneration job (a `command` other than `compose_comic`, and its parameters). The URL's `job_id` is used and the body's value is ignored. `202` and `Location` |
 | `POST` | `/jobs/{jobID}/duplicate` | Copy a work into a new job for another language (JSON `{"lang": "en"}`). The script and the panel images are copied; the pages are not. `404` when the work does not exist, `409` while it is `queued` / `running`. `202` and `Location` of the copy |
@@ -194,10 +195,11 @@ run the go-comic-kit operation → save the state", and `render_comic` skips pan
 | `regenerate_panel` | Generates / regenerates one panel | `job_id`, `panel_id` |
 | `regenerate_page` | Composes / recomposes one page | `job_id`, `page` |
 | `duplicate_comic` | Copies another work's script and panel images into this job, without its pages, and records `lang` on the copy. Nothing is generated | `job_id`, `source_job_id` |
+| `compose_keyframes` | Imports a cut list as a keyframe set (one standalone still per cut, no script, no pages), then draws every cut. `regenerate_panel` redoes one cut; `render_comic` fills in cuts a failed run left out and composes no pages | `cuts` |
 
 | Field | Description |
 | --- | --- |
-| `command` | One of the seven above. `POST /jobs` accepts `compose_comic` (may be omitted) and `generate_design_sheet`; `POST /jobs/{jobID}/duplicate` builds `duplicate_comic`; `POST /jobs/{jobID}/regenerate` accepts the rest. |
+| `command` | One of the eight above. `POST /jobs` accepts `compose_comic` (may be omitted), `generate_design_sheet` and `compose_keyframes`; `POST /jobs/{jobID}/duplicate` builds `duplicate_comic`; `POST /jobs/{jobID}/regenerate` accepts the rest. |
 | `job_id` | The job's identifier. For `POST /jobs` the server mints it; for `regenerate` the URL's is used. It also decides where the artifacts go. |
 | `source_url` / `source_text` | The manuscript for `compose_comic`. Exactly one of them. |
 | `script_mode` / `style_mode` | The script mode (`.md` files in `assets/prompts/outline` and `chapter`; the file name is the mode name) and the art-style mode (`assets/prompts/styles.json`). Listed by `GET /comic-options`. |
@@ -205,6 +207,8 @@ run the go-comic-kit operation → save the state", and `render_comic` skips pan
 | `aspect_ratio` (comic) | The ratio of a `compose_comic` work's panels and pages: `3:4` / `9:16` / `1:1`. Empty means `IMAGE_ASPECT_RATIO`. Recorded on the work, so later jobs draw at the same ratio. |
 | `character_ids` (comic) | The cast of a `compose_comic` work: the only characters its script may use. Empty means the script mode's own `cast`, or every character when the mode declares none. |
 | `source_job_id` | The work `duplicate_comic` copies from. |
+| `title`, `cuts` (keyframes) | The keyframe set's title and its cut list, in order, at most 30 cuts (`max_keyframe_cuts`; one job is one Cloud Tasks dispatch, so a longer list is split into several jobs). Each cut is `{"id", "shot", "setting", "visual_anchor", "characters"}`: `id` (required, unique, up to 64 characters) comes back as `source_id` on its panel, `visual_anchor` (required) is what the still shows, and `characters` are `{"character_id", "prominence", "emotion", "action", "position"}` (an empty `prominence` means primary). |
+| `character_ids`, `aspect_ratio` (keyframes) | The cast of a keyframe set (every character a cut names must be registered and, when the cast is given, in it; otherwise 400) and its ratio: `16:9` (default) / `9:16` / `1:1` / `3:4`. The JSON of `POST /jobs` also takes `style_mode`, `image_model` and `seed`. |
 | `text_model` | The model that writes the script. Empty means the head of `GEMINI_MODELS`. The JSON of `POST /jobs` also accepts `image_model`, which becomes the task's `model_override`. |
 | `model_override` | The model that draws panels, pages and design sheets. Empty means the head of `IMAGE_MODELS`. **It is recorded on the work at the first image generation and becomes the default from then on.** |
 | `stop_after_script` / `stop_after_panels` | Stop after the script / after the panels. A `compose_comic` from the form always carries the former. |
@@ -242,6 +246,7 @@ all use the recorded choices, so one work never switches to a different model or
 gs://{STORY_BUCKET}/
 ├── comics/{jobID}/                    # prefix per comic job
 │   ├── comic_state.json               # MangaState (the detail page reads this)
+│   ├── source.txt                     # the inline manuscript (source_text), for /panels' line_index
 │   └── images/
 │       ├── panel_{panelID}.png        # panel image (stable path tied to the panel ID, overwritten)
 │       └── comic_page_{N}.png         # page image
@@ -262,14 +267,14 @@ Images are never served by the app directly; it 302-redirects to a signed URL.
 
 Progress lives in Firestore: database `FIRESTORE_DATABASE`, collection `ap-story`, one document per
 job ID (gcp-kit's `jobstatus`). Besides the state it carries the works list's headline — `kind`
-(`comic` / `design_sheet`), `title`, `style_mode`, `chapter_count` / `panel_count` / `page_count` — so a list
-page is one query (`kind == "comic"`, ordered by `queued_at` descending) and one count. The title and the
+(`comic` / `design_sheet` / `keyframes`), `title`, `style_mode`, `chapter_count` / `panel_count` / `page_count` — so a list
+page is one query (`kind == "comic"`, or `"keyframes"` for `?kind=keyframes`, ordered by `queued_at` descending) and one count. The title and the
 counts are known only after a run; the worker writes them from the state the run ended with, on failure too.
 `queued_at` is the job's first submission and is kept when later commands are queued on the same job, so
 rendering a work does not move it in the list.
 
 The query needs a composite index on the `ap-story` collection: `kind` ascending, `queued_at` descending.
-It is defined in the infrastructure's Terraform. The Firestore emulator does not enforce indexes, so a
+It is defined in the infrastructure's Terraform; the keyframe listing uses the same index, since only the equality value differs. The Firestore emulator does not enforce indexes, so a
 missing one shows only once deployed (the list answers 500).
 
 **Backfilling jobs made before the move (one-off)**

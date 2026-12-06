@@ -111,6 +111,9 @@ func (h *Handler) validateChoices(task domain.Task) error {
 // deploy, so a mode can outlive a character it was written for; the form should say so, not a
 // failed job.
 func (h *Handler) validateCast(task domain.Task) error {
+	if task.Command == domain.TaskCommandComposeKeyframes {
+		return h.validateKeyframeCast(task)
+	}
 	if task.Command != domain.TaskCommandComposeComic {
 		return nil
 	}
@@ -156,7 +159,7 @@ func trimmedIDs(ids []string) []string {
 //
 // There is one entry point, split by the shape of the body and the command. JSON is for machines (the MCP
 // server) and the form is for the screen; for both, command compose_comic (the default) makes a comic job
-// and generate_design_sheet a design-sheet job. Only reading and the response shape differ; minting, validation and enqueueing share one path.
+// and generate_design_sheet a design-sheet job. compose_keyframes (a cut list) is JSON only. Only reading and the response shape differ; minting, validation and enqueueing share one path.
 func (h *Handler) JobCreate(w http.ResponseWriter, r *http.Request) {
 	if isJSONBody(r) {
 		h.createJobJSON(w, r)
@@ -187,9 +190,11 @@ func (h *Handler) createJobJSON(w http.ResponseWriter, r *http.Request) {
 		h.createComicJSON(w, r)
 	case domain.TaskCommandGenerateDesignSheet:
 		h.createDesignSheetJSON(w, r)
+	case domain.TaskCommandComposeKeyframes:
+		h.createKeyframesJSON(w, r)
 	default:
-		respond.ErrorJSON(w, r, http.StatusBadRequest, fmt.Sprintf("command は %s / %s のいずれかです",
-			domain.TaskCommandComposeComic, domain.TaskCommandGenerateDesignSheet))
+		respond.ErrorJSON(w, r, http.StatusBadRequest, fmt.Sprintf("command は %s / %s / %s のいずれかです",
+			domain.TaskCommandComposeComic, domain.TaskCommandGenerateDesignSheet, domain.TaskCommandComposeKeyframes))
 	}
 }
 

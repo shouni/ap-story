@@ -6,6 +6,20 @@
     </a>
 </div>
 
+{{/* キーフレーム（カット表から描いた単独の静止画）は作品と別の一覧です。行の意味が違うため混ぜません。 */}}
+<ul class="nav nav-tabs app-tabs mb-3">
+    <li class="nav-item">
+        <a class="nav-link{{if not .Data.Keyframes}} active{{end}}" href="/jobs">
+            <i class="bi bi-book me-1"></i>漫画
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link{{if .Data.Keyframes}} active{{end}}" href="/jobs?kind=keyframes">
+            <i class="bi bi-film me-1"></i>キーフレーム
+        </a>
+    </li>
+</ul>
+
 {{if .Data.Items}}
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 text-muted small">
     <div>
@@ -15,7 +29,7 @@
     <nav aria-label="作品履歴ページ">
         <ul class="pagination pagination-sm mb-0">
             <li class="page-item {{if not .Data.HasPrev}}disabled{{end}}">
-                <a class="page-link" href="/jobs?page={{.Data.PrevPage}}" aria-label="前のページ">
+                <a class="page-link" href="/jobs?page={{.Data.PrevPage}}{{if .Data.Keyframes}}&kind=keyframes{{end}}" aria-label="前のページ">
                     <i class="bi bi-chevron-left"></i>
                 </a>
             </li>
@@ -23,7 +37,7 @@
                 <span class="page-link">{{.Data.Page}} / {{.Data.TotalPages}}</span>
             </li>
             <li class="page-item {{if not .Data.HasNext}}disabled{{end}}">
-                <a class="page-link" href="/jobs?page={{.Data.NextPage}}" aria-label="次のページ">
+                <a class="page-link" href="/jobs?page={{.Data.NextPage}}{{if .Data.Keyframes}}&kind=keyframes{{end}}" aria-label="次のページ">
                     <i class="bi bi-chevron-right"></i>
                 </a>
             </li>
@@ -45,9 +59,13 @@
                     <div class="mb-1"><code>{{.JobID}}</code>{{if .CreatedAt}} · <i class="bi bi-calendar3 me-1"></i>{{.CreatedAt}}{{end}}</div>
                     <div class="d-flex flex-wrap gap-2 align-items-center">
                         {{if .InFlight}}<span class="badge text-bg-info">処理中</span>{{else if .Failed}}<span class="badge text-bg-danger">失敗</span>{{end}}
+                        {{if $.Data.Keyframes}}
+                        <span class="badge text-bg-light border text-secondary">{{.PanelCount}} カット</span>
+                        {{else}}
                         <span class="badge text-bg-light border text-secondary">{{.ChapterCount}} 章</span>
                         <span class="badge text-bg-light border text-secondary">{{.PanelCount}} パネル</span>
                         <span class="badge text-bg-light border text-secondary">{{.PageCount}} ページ</span>
+                        {{end}}
                         {{if .StyleMode}}
                         <span class="badge text-bg-secondary opacity-75">{{.StyleMode}}</span>
                         {{end}}
@@ -71,10 +89,14 @@
     {{else}}
     <div class="alert alert-light border text-center py-5 mb-0">
         <i class="bi bi-inbox display-4 text-muted mb-3 d-block"></i>
+        {{if $.Data.Keyframes}}
+        <p class="mb-0">キーフレームはまだありません（API の <code>compose_keyframes</code> で作ります）。</p>
+        {{else}}
         <p class="mb-2">作品がまだありません。</p>
         <a href="/compose" class="btn btn-primary btn-sm">
             <i class="bi bi-plus-lg me-1"></i>最初の作品を作る
         </a>
+        {{end}}
     </div>
     {{end}}
 </div>

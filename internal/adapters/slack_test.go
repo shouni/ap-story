@@ -261,3 +261,13 @@ func TestNotifySetsLevel(t *testing.T) {
 		}
 	})
 }
+
+func TestKeyframeNoticesNameKeyframes(t *testing.T) {
+	t.Parallel()
+	if title := slackSuccessTitle(domain.TaskCommandComposeKeyframes); !strings.Contains(title, "キーフレーム") {
+		t.Errorf("success title = %q, want it to name keyframes", title)
+	}
+	if title := slackErrorTitle(domain.TaskCommandComposeKeyframes); !strings.Contains(title, "キーフレーム") {
+		t.Errorf("error title = %q, want it to name keyframes", title)
+	}
+}

@@ -15,18 +15,22 @@ import (
 	"github.com/shouni/ap-story/internal/domain"
 )
 
-// comicListing is the works listing's filter: kind == "comic", ordered by queued_at descending
-// (jobstatus' default). The pair needs a composite index (kind ASC, queued_at DESC) on the
-// ap-story collection, kept in the infrastructure repository. The Firestore emulator does not
+// kindListing is a listing's filter: kind == the given kind (comic when empty), ordered by
+// queued_at descending (jobstatus' default). The pair needs a composite index (kind ASC,
+// queued_at DESC) on the ap-story collection, kept in the infrastructure repository; one index
+// serves every kind, since only the equality value differs. The Firestore emulator does not
 // enforce indexes, so a missing one fails only once deployed.
 //
 // The filter is on the kind, not on the command: the status document records the latest
 // command, and a work also receives generate_design_sheet through /regenerate (see domain.kindOf).
-func comicListing() jobstatus.ListOption {
-	return jobstatus.WithField("kind", string(domain.JobKindComic))
+func kindListing(kind domain.JobKind) jobstatus.ListOption {
+	if kind == "" {
+		kind = domain.JobKindComic
+	}
+	return jobstatus.WithField("kind", string(kind))
 }
 
-// ListHistoryPage fetches one page of works, newest first.
+// ListHistoryPage fetches one page of jobs of the given kind (works when empty), newest first.
 //
 // It is one Firestore query for the page plus one count aggregation for the total, and reads
 // no comic_state.json: everything a row shows is on the status document (domain.JobStatus).
@@ -35,8 +39,8 @@ func comicListing() jobstatus.ListOption {
 //
 // Works that are queued, running or failed are listed too, with their state. A row with no
 // title yet shows its job ID.
-func (r *ComicRepository) ListHistoryPage(ctx context.Context, page int, perPage int) (domain.ComicHistoryPage, error) {
-	statuses, meta, err := r.status.List(ctx, page, perPage, comicListing())
+func (r *ComicRepository) ListHistoryPage(ctx context.Context, kind domain.JobKind, page int, perPage int) (domain.ComicHistoryPage, error) {
+	statuses, meta, err := r.status.List(ctx, page, perPage, kindListing(kind))
 	if err != nil {
 		return domain.ComicHistoryPage{}, fmt.Errorf("failed to list the works: %w", err)
 	}
@@ -46,7 +50,7 @@ func (r *ComicRepository) ListHistoryPage(ctx context.Context, page int, perPage
 // LatestHistory returns the newest limit works. It runs no count, which the home page's
 // excerpt has no use for.
 func (r *ComicRepository) LatestHistory(ctx context.Context, limit int) ([]domain.ComicHistory, error) {
-	statuses, err := r.status.Latest(ctx, limit, comicListing())
+	statuses, err := r.status.Latest(ctx, limit, kindListing(domain.JobKindComic))
 	if err != nil {
 		return nil, fmt.Errorf("failed to list the latest works: %w", err)
 	}
@@ -69,6 +73,7 @@ func historyFromStatus(status domain.JobStatus) domain.ComicHistory {
 	}
 	return domain.ComicHistory{
 		JobID:        status.JobID,
+		Kind:         status.Kind,
 		Title:        title,
 		StyleMode:    status.StyleMode,
 		ChapterCount: status.ChapterCount,

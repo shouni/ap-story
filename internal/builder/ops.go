@@ -30,12 +30,14 @@ func (f scriptFormats) ScriptFormat(mode string) pipeline.ScriptFormat {
 }
 
 // buildOperations assembles every go-comic-kit operation (chapters, chapter script, design sheet,
-// panels, pages) with workflow.New, and returns the script modes' formats alongside. The AI client uses Vertex AI so that GCS URIs can be
-// referenced directly, avoiding the cost of File API uploads.
+// panels, pages) and returns the script modes' formats alongside. The AI client uses Vertex AI so
+// that GCS URIs can be referenced directly, avoiding the cost of File API uploads.
 //
-// What it returns is a source rather than the operations themselves: workflow.New binds one
+// What it returns is a source rather than the operations themselves: go-comic-kit binds one
 // character roster into every operation, and characters.json is reloaded while the service runs
-// (see rosterOperations). The first set is built here, so a misconfiguration still stops startup.
+// (see rosterOperations). The kit (its AI call guard and generators) is built once here and shared
+// by every roster; the first set of operations is built here too, so a misconfiguration still
+// stops startup.
 func buildOperations(
 	ctx context.Context,
 	cfg *config.Config,
@@ -58,24 +60,23 @@ func buildOperations(
 		return nil, nil, fmt.Errorf("failed to initialize ap-story styles: %w", err)
 	}
 
-	source := &rosterOperations{
-		roster: characters,
-		build: func(chars *characterkit.Characters) (*ports.Operations, error) {
-			return workflow.New(workflow.Args{
-				Config:              cfg.AI.KitConfig(),
-				Downloader:          downloader,
-				Reader:              store,
-				Writer:              store,
-				AIClient:            aiClient,
-				Characters:          chars,
-				OutlinePrompt:       scriptPrompts,
-				ChapterScriptPrompt: scriptPrompts,
-				DesignSheetPrompt:   prompts.DesignPrompt{Styles: styles},
-				PanelPrompt:         prompts.PanelPrompt{Styles: styles},
-				PagePrompt:          prompts.PagePrompt{Styles: styles},
-			})
-		},
+	kit, err := workflow.NewKit(workflow.Args{
+		Config:              cfg.AI.KitConfig(),
+		Downloader:          downloader,
+		Reader:              store,
+		Writer:              store,
+		AIClient:            aiClient,
+		OutlinePrompt:       scriptPrompts,
+		ChapterScriptPrompt: scriptPrompts,
+		DesignSheetPrompt:   prompts.DesignPrompt{Styles: styles},
+		PanelPrompt:         prompts.PanelPrompt{Styles: styles},
+		PagePrompt:          prompts.PagePrompt{Styles: styles},
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to initialize go-comic-kit: %w", err)
 	}
+
+	source := &rosterOperations{roster: characters, build: kit.Operations}
 	if _, err := source.Operations(); err != nil {
 		return nil, nil, fmt.Errorf("failed to initialize go-comic-kit operations: %w", err)
 	}
@@ -85,16 +86,13 @@ func buildOperations(
 
 // rosterOperations hands out go-comic-kit operations built for the current character roster.
 //
-// go-comic-kit takes the roster once, in workflow.New, so picking up a reloaded characters.json
-// means building the operations again. They are rebuilt only when the roster actually changed
-// (Live keeps the same pointer for unchanged bytes), and a run takes one set at its start
-// (pipeline.OperationsSource), so a job already running finishes on the roster it started with.
-//
-// A rebuild starts a new call guard: go-comic-kit spaces AI calls (RATE_INTERVAL) and collapses
-// duplicate calls per set of operations, so for the moment after a reload, a job still running on
-// the old set and a new job on the new one are not spaced against each other. Reloads follow a
-// hand edit of characters.json, so this is rare and short; keeping one guard across rebuilds
-// would need go-comic-kit to accept the roster per call.
+// go-comic-kit binds the roster into each set of operations, so picking up a reloaded
+// characters.json means building the operations again. They are rebuilt only when the roster
+// actually changed (Live keeps the same pointer for unchanged bytes), and a run takes one set at
+// its start (pipeline.OperationsSource), so a job already running finishes on the roster it
+// started with. Every set is built from one workflow.Kit, so a job on the old set and one on the
+// new set share one call guard: AI calls stay spaced (RATE_INTERVAL) and identical calls collapse
+// across a reload.
 type rosterOperations struct {
 	roster *characterkit.Live
 	build  func(*characterkit.Characters) (*ports.Operations, error)

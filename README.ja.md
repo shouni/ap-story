@@ -135,12 +135,13 @@ SA と IAM の定義はインフラ側の Terraform にあります。
 | `GET` | `/` | Home 画面（直近の作品を数件表示） |
 | `GET` | `/compose` | 台本生成フォーム。台本モード・画風モード・テキストモデル・セリフの言語・画像の比率・登場キャラクターを選びます。**画像モデルは作品詳細で選びます** |
 | `GET` | `/compose/design-sheet` | デザインシート単体生成フォーム。`?character_id=` で事前選択できます |
-| `GET` | `/comic-options` | 生成ジョブに指定できる台本モード・画風モード（用途の説明付き）とモデル一覧（先頭が既定）、`langs` と `aspect_ratios`。台本モードが形式を宣言していれば、その形式（`cast`・`max_chapters`・`max_panels`）も返します。投入時の許可リストそのもので、フォームの `<select>` と同じ内容 |
-| `POST` | `/jobs` | ジョブを投入。本文がフォームなら画面、JSON なら機械です。`command` は `compose_comic`（省略時）か `generate_design_sheet`。ジョブ ID はサーバーが採番します。受付は `202` と `Location: /jobs/{jobID}` |
-| `GET` | `/jobs` | 作品（デザインシート単体生成を除くジョブ）を投入の新しい順に。`?page=`（1 ページ 20 件）。Firestore のクエリ 1 本と件数集計 1 本で、`comic_state.json` は読みません。`queued` / `running` / `failed` の作品も `state` 付きで並び、題名が未定のものはジョブ ID を出します。ブラウザには一覧画面、`Accept: application/json` には `items` とページ情報 |
+| `GET` | `/comic-options` | 生成ジョブに指定できる台本モード・画風モード（用途の説明付き）とモデル一覧（先頭が既定）、`langs` と `aspect_ratios`、`compose_keyframes` 用の `keyframe_aspect_ratios` と `max_keyframe_cuts`。台本モードが形式を宣言していれば、その形式（`cast`・`max_chapters`・`max_panels`）も返します。投入時の許可リストそのもので、フォームの `<select>` と同じ内容 |
+| `POST` | `/jobs` | ジョブを投入。本文がフォームなら画面、JSON なら機械です。`command` は `compose_comic`（省略時）か `generate_design_sheet`、または `compose_keyframes`（JSON のみ。カット表。後述）。ジョブ ID はサーバーが採番します。JSON 本文の上限は 64 KiB。受付は `202` と `Location: /jobs/{jobID}` |
+| `GET` | `/jobs` | 作品（デザインシート単体生成を除くジョブ）を投入の新しい順に。`?page=`（1 ページ 20 件）。Firestore のクエリ 1 本と件数集計 1 本で、`comic_state.json` は読みません。`queued` / `running` / `failed` の作品も `state` 付きで並び、題名が未定のものはジョブ ID を出します。ブラウザには一覧画面、`Accept: application/json` には `items` とページ情報。`?kind=keyframes` ならキーフレーム（`compose_keyframes`）の一覧で、それ以外の `kind` は 400 |
 | `GET` | `/jobs/{jobID}` | ジョブ 1 件。投入から削除まで同じ URL です。ブラウザには詳細画面（コマ・ページの生成ボタン、台本タブ、個別の再生成）。JSON には進行状況と、state が読めれば `comic` に `comic_state.json` の内容。デザインシートのジョブは進行状況だけです |
 | `DELETE` | `/jobs/{jobID}` | 成果物とジョブの進行状況ドキュメントをまとめて削除（`204`）。画面の削除ボタンも fetch で DELETE を送ります |
 | `GET` | `/jobs/{jobID}/script` | 台本のうち編集できる部分（章の見出しと各コマのセリフ）だけを返します。生成記録やプロンプトは含みません |
+| `GET` | `/jobs/{jobID}/panels` | 機械（動画パイプライン）向けの JSON 専用。全コマを台本順に返します — `panel_id`、`source_id`（キーフレームのカット ID）、`chapter_id`、`image_uri`（`gs://`）と `image_url`（`/jobs/{jobID}/images/...`、署名付き URL へのリダイレクト。未描画なら両方空）、`aspect_ratio`（生成時の指定、なければ作品の比率）、`image_size`、`shot`、`characters`（`character_id`・`prominence`）、`lyrics` — 歌詞（`kind: "lyric"`）ごとの `{"text", "line_index"}`。`line_index` は前後の空白を除いて同じ文面の原稿の行番号（0 始まり）で、なければ `null`。最上位は `job_id`・`title`・`purpose`（`comic` / `keyframes`）・`aspect_ratio`・`manuscript`（`kept`、`none`＝URL 指定・キーフレーム・以前の作品で全て `null`、`unreadable`） |
 | `PUT` | `/jobs/{jobID}/script` | 台本の保存。差し替えられるのはセリフの文面・話者・種別だけで、**コマの追加・削除・並べ替えは拒否します。** 合成し直すべきページを `affected_pages` で返します。ジョブが `queued` / `running` の間は `409` |
 | `POST` | `/jobs/{jobID}/regenerate` | 再生成ジョブの投入（`compose_comic` 以外の `command` とパラメータ）。`job_id` は URL のものを使い、本文の値は無視します。`202` と `Location` |
 | `POST` | `/jobs/{jobID}/duplicate` | 作品を別の言語用の新しいジョブに複製します（JSON `{"lang": "en"}`）。台本とコマ画像を写し、ページは写しません。作品が無ければ `404`、`queued` / `running` の間は `409`。`202` と複製先の `Location` |
@@ -194,10 +195,11 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
 | `regenerate_panel` | コマ 1 つを生成 / 再生成 | `job_id`, `panel_id` |
 | `regenerate_page` | ページ 1 つを合成 / 再合成 | `job_id`, `page` |
 | `duplicate_comic` | 別の作品の台本とコマ画像をこのジョブへ複製します（ページは写しません）。複製先に `lang` を記録します。生成は行いません | `job_id`, `source_job_id` |
+| `compose_keyframes` | カット表をキーフレーム（1 カット 1 枚の単独の静止画。台本もページもなし）として取り込み、全カットを描きます。1 カットの描き直しは `regenerate_panel`、失敗した実行の残りは `render_comic`（ページは合成しません） | `cuts` |
 
 | フィールド | 説明 |
 | --- | --- |
-| `command` | 上の 7 つのいずれか。`POST /jobs` は `compose_comic`（省略可）と `generate_design_sheet`、`POST /jobs/{jobID}/duplicate` は `duplicate_comic` を組み立て、`POST /jobs/{jobID}/regenerate` はそれ以外を受け付けます。 |
+| `command` | 上の 8 つのいずれか。`POST /jobs` は `compose_comic`（省略可）・`generate_design_sheet`・`compose_keyframes`、`POST /jobs/{jobID}/duplicate` は `duplicate_comic` を組み立て、`POST /jobs/{jobID}/regenerate` はそれ以外を受け付けます。 |
 | `job_id` | ジョブの識別子。`POST /jobs` ではサーバーが採番し、`regenerate` では URL のものを使います。成果物の置き場もこれで決まります。 |
 | `source_url` / `source_text` | `compose_comic` の原稿。どちらか 1 つ。 |
 | `script_mode` / `style_mode` | 台本モード（`assets/prompts/outline`・`chapter` の `.md`、ファイル名がモード名）と画風モード（`assets/prompts/styles.json`）。一覧は `GET /comic-options`。 |
@@ -205,6 +207,8 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
 | `aspect_ratio`（漫画） | `compose_comic` の作品のコマとページの比率。`3:4` / `9:16` / `1:1`。空なら `IMAGE_ASPECT_RATIO`。作品に記録され、あとのジョブも同じ比率で描きます。 |
 | `character_ids`（漫画） | `compose_comic` の作品の登場キャラクター。台本に出してよいのはこのキャラクターだけです。空なら台本モードの `cast`、モードが宣言していなければ全員。 |
 | `source_job_id` | `duplicate_comic` が複製する元の作品。 |
+| `title`, `cuts`（キーフレーム） | キーフレームの題名とカット表（順番どおり、最大 30 カット＝`max_keyframe_cuts`。1 ジョブは Cloud Tasks の 1 回の配信に収まる必要があるので、長い表は複数のジョブに分けます）。各カットは `{"id", "shot", "setting", "visual_anchor", "characters"}`。`id`（必須・重複不可・64 文字まで）はそのコマの `source_id` として返り、`visual_anchor`（必須）は静止画に描く内容、`characters` は `{"character_id", "prominence", "emotion", "action", "position"}`（`prominence` が空なら primary）です。 |
+| `character_ids`, `aspect_ratio`（キーフレーム） | キーフレームの登場キャラクター（カットに書くキャラクターは登録済みで、指定があればこの中にいること。違えば 400）と比率。`16:9`（既定）/ `9:16` / `1:1` / `3:4`。`POST /jobs` の JSON では `style_mode`・`image_model`・`seed` も受け付けます。 |
 | `text_model` | 台本を書くモデル。空なら `GEMINI_MODELS` の先頭。`POST /jobs` の JSON では `image_model` も受け付け、タスクの `model_override` になります。 |
 | `model_override` | コマ・ページ・デザインシートを描くモデル。空なら `IMAGE_MODELS` の先頭。**最初の画像生成で作品に記録され、以降は既定になります。** |
 | `stop_after_script` / `stop_after_panels` | 台本まで / コマまでで止める。フォームからの `compose_comic` は常に前者が付きます。 |
@@ -242,6 +246,7 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
 gs://{STORY_BUCKET}/
 ├── comics/{jobID}/                    # 作品ジョブごとのプレフィックス
 │   ├── comic_state.json               # MangaState（詳細はこれを読む）
+│   ├── source.txt                     # 直接渡した原稿（source_text）。/panels の line_index 用
 │   └── images/
 │       ├── panel_{panelID}.png        # コマ画像（コマ ID に紐づく安定パス・上書き）
 │       └── comic_page_{N}.png         # ページ画像
@@ -260,14 +265,14 @@ gs://{STORY_BUCKET}/
 **進行状況と作品一覧**
 
 進行状況は Firestore にあります（データベース `FIRESTORE_DATABASE`、コレクション `ap-story`、ジョブ ID ごとに
-1 ドキュメント、gcp-kit の `jobstatus`）。状態のほかに作品一覧の見出し — `kind`（`comic` / `design_sheet`）、
+1 ドキュメント、gcp-kit の `jobstatus`）。状態のほかに作品一覧の見出し — `kind`（`comic` / `design_sheet` / `keyframes`）、
 `title`、`style_mode`、`chapter_count` / `panel_count` / `page_count` — を持つので、一覧の 1 ページは
-クエリ 1 本（`kind == "comic"`、`queued_at` の降順）と件数集計 1 本です。題名と件数は実行後にしか分からないので、
+クエリ 1 本（`kind == "comic"`、`?kind=keyframes` なら `"keyframes"`。`queued_at` の降順）と件数集計 1 本です。題名と件数は実行後にしか分からないので、
 Worker が実行の終わりの state から書きます（失敗時も）。`queued_at` はジョブの最初の投入時刻で、同じジョブへ
 後のコマンドを投入しても引き継ぐため、作品を描いても一覧の位置は動きません。
 
 このクエリには `ap-story` コレクションの複合インデックス（`kind` 昇順、`queued_at` 降順）が要ります。
-定義はインフラの Terraform にあります。Firestore エミュレータはインデックスを要求しないので、不足は
+定義はインフラの Terraform にあります。キーフレームの一覧も等値の値が違うだけなので同じインデックスを使います。Firestore エミュレータはインデックスを要求しないので、不足は
 デプロイして初めて分かります（一覧が 500 を返します）。
 
 **移行前のジョブの埋め戻し（1 回限り）**

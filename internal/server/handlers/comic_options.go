@@ -27,6 +27,10 @@ type comicOptionsResponse struct {
 	// sets IMAGE_ASPECT_RATIO).
 	Langs        []string `json:"langs"`
 	AspectRatios []string `json:"aspect_ratios"`
+	// KeyframeAspectRatios are the values compose_keyframes accepts for aspect_ratio (the head is
+	// what an omitted value means), and MaxKeyframeCuts the most cuts one job takes.
+	KeyframeAspectRatios []string `json:"keyframe_aspect_ratios"`
+	MaxKeyframeCuts      int      `json:"max_keyframe_cuts"`
 }
 
 // comicModeOption describes one script mode or style mode.
@@ -54,12 +58,14 @@ func (h *Handler) ComicOptions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respond.JSON(w, r, http.StatusOK, comicOptionsResponse{
-		ScriptModes:  comicModeOptions(h.scriptModes),
-		StyleModes:   comicModeOptions(h.styleModes),
-		TextModels:   h.geminiModels,
-		ImageModels:  h.imageModels,
-		Langs:        domain.SupportedLangs(),
-		AspectRatios: domain.ComicAspectRatios(),
+		ScriptModes:          comicModeOptions(h.scriptModes),
+		StyleModes:           comicModeOptions(h.styleModes),
+		TextModels:           h.geminiModels,
+		ImageModels:          h.imageModels,
+		Langs:                domain.SupportedLangs(),
+		AspectRatios:         domain.ComicAspectRatios(),
+		KeyframeAspectRatios: domain.KeyframeAspectRatios(),
+		MaxKeyframeCuts:      domain.MaxKeyframeCuts,
 	})
 }
 

@@ -2,6 +2,9 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -41,6 +44,11 @@ func (h *Handler) JobRegenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if task.Command == domain.TaskCommandComposeKeyframes {
+		respond.ErrorJSON(w, r, http.StatusBadRequest, "compose_keyframes is not a regenerate command; use POST /jobs instead")
+		return
+	}
+
 	if task.Command == domain.TaskCommandDuplicateComic {
 		// A copy is a new job with its own ID; sent here it would overwrite the work it names.
 		respond.ErrorJSON(w, r, http.StatusBadRequest, "duplicate_comic is not a regenerate command; use POST /jobs/{jobID}/duplicate instead")
@@ -57,5 +65,35 @@ func (h *Handler) JobRegenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !h.commandFitsTheWork(w, r, task) {
+		return
+	}
+
 	h.enqueueAndRespond(w, r, task)
+}
+
+// commandFitsTheWork refuses a command the work cannot run, before it is queued: a keyframe set
+// has no pages and no generated script, so regenerate_page and regenerate_chapter_script would
+// only fail on the worker (go-comic-kit refuses both with ErrInvalidRequest) after a Cloud Tasks
+// round trip, leaving a failed job and a Slack notice behind. It reads the state only for those
+// two commands, and only a state it can read decides: a missing or unreadable one is left to the
+// worker, as before this check existed. It writes the response and returns false when the
+// command is refused.
+func (h *Handler) commandFitsTheWork(w http.ResponseWriter, r *http.Request, task domain.Task) bool {
+	if task.Command != domain.TaskCommandRegeneratePage && task.Command != domain.TaskCommandRegenerateChapterScript {
+		return true
+	}
+	state, err := h.repository.GetState(r.Context(), task.JobID)
+	if err != nil {
+		if !errors.Is(err, domain.ErrStateNotFound) {
+			slog.WarnContext(r.Context(), "could not read the state to check the command; leaving it to the worker",
+				"job_id", task.JobID, "command", task.Command, "error", err)
+		}
+		return true
+	}
+	if state.IsKeyframes() {
+		respond.ErrorJSON(w, r, http.StatusBadRequest, fmt.Sprintf("キーフレームにはページも台本もないため %s は使えません（コマは regenerate_panel で作り直してください）", task.Command))
+		return false
+	}
+	return true
 }

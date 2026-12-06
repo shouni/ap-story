@@ -7,12 +7,14 @@ import "github.com/shouni/go-utils/paging"
 // Every field comes from the job's status document (JobStatus), so a listing page is one
 // Firestore query and reads no comic_state.json.
 type ComicHistory struct {
-	JobID        string `json:"job_id"`
-	Title        string `json:"title"`
-	StyleMode    string `json:"style_mode,omitempty"`
-	ChapterCount int    `json:"chapter_count"`
-	PanelCount   int    `json:"panel_count"`
-	PageCount    int    `json:"page_count"`
+	JobID string `json:"job_id"`
+	// Kind is the job's kind (comic or keyframes); a listing holds one kind.
+	Kind         JobKind `json:"kind,omitempty"`
+	Title        string  `json:"title"`
+	StyleMode    string  `json:"style_mode,omitempty"`
+	ChapterCount int     `json:"chapter_count"`
+	PanelCount   int     `json:"panel_count"`
+	PageCount    int     `json:"page_count"`
 	// State is the job's progress. The listing shows queued, running and failed works too:
 	// a work appears as soon as it is submitted, and one that failed before its outline is
 	// exactly the one to delete.
