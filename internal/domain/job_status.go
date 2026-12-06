@@ -41,7 +41,15 @@ const (
 	// JobKindDesignSheet is a standalone design-sheet generation. Its images live under
 	// character/ and are listed per character, never in the works listing.
 	JobKindDesignSheet JobKind = "design_sheet"
+	// JobKindKeyframes is a set of standalone stills drawn from a cut list (compose_keyframes),
+	// under comics/{jobID} like a work but with no pages. It has its own listing
+	// (GET /jobs?kind=keyframes), served by the same (kind, queued_at) index as the works.
+	JobKindKeyframes JobKind = "keyframes"
 )
+
+// ListableJobKinds returns the kinds GET /jobs can list, default first. A design sheet is
+// listed per character instead.
+func ListableJobKinds() []JobKind { return []JobKind{JobKindComic, JobKindKeyframes} }
 
 // kindOf returns the kind a job submitted with this command has when nothing is recorded yet.
 //
@@ -50,10 +58,14 @@ const (
 // first record and carried over afterwards (CarryFrom) instead of being read off the command:
 // filtering the listing by command would drop a work from it the moment a sheet was drawn on it.
 func kindOf(command TaskCommand) JobKind {
-	if command == TaskCommandGenerateDesignSheet {
+	switch command {
+	case TaskCommandGenerateDesignSheet:
 		return JobKindDesignSheet
+	case TaskCommandComposeKeyframes:
+		return JobKindKeyframes
+	default:
+		return JobKindComic
 	}
-	return JobKindComic
 }
 
 // JobStatus is a job's progress plus the headline the works listing shows.
@@ -98,10 +110,15 @@ func NewJobStatus(task Task, state JobState) JobStatus {
 	status.Command = string(task.Command)
 	status.State = state
 	status.Kind = kindOf(task.Command)
-	// Only compose_comic decides the style; every later job reads it from the state. A
+	// Only the compose commands decide the style; every later job reads it from the state. A
 	// generate_design_sheet's style is the sheet's, not a work's, so it is not a headline.
-	if task.Command == TaskCommandComposeComic {
+	switch task.Command {
+	case TaskCommandComposeComic:
 		status.StyleMode = task.StyleMode
+	case TaskCommandComposeKeyframes:
+		// The caller names the set, so the row has its title from the moment it is queued.
+		status.StyleMode = task.StyleMode
+		status.Title = strings.TrimSpace(task.Title)
 	}
 	return status
 }

@@ -117,7 +117,7 @@ func TestListHistoryPageBuildsRowsFromStatusAlone(t *testing.T) {
 	store := newMemStore()
 	repo := newTestRepositoryWithStatus(store, status)
 
-	page, err := repo.ListHistoryPage(context.Background(), 2, 20)
+	page, err := repo.ListHistoryPage(context.Background(), "", 2, 20)
 	if err != nil {
 		t.Fatalf("ListHistoryPage failed: %v", err)
 	}
@@ -126,6 +126,7 @@ func TestListHistoryPageBuildsRowsFromStatusAlone(t *testing.T) {
 	}
 	want := domain.ComicHistory{
 		JobID:        "c-20261206-030000-000000000001",
+		Kind:         domain.JobKindComic,
 		Title:        "夜明けのデプロイ",
 		StyleMode:    "cel_graphic",
 		ChapterCount: 2,
@@ -159,7 +160,7 @@ func TestListHistoryPageKeepsUntitledJobs(t *testing.T) {
 	failed.Kind = domain.JobKindComic
 	repo := newTestRepositoryWithStatus(newMemStore(), newFakeStatusStore(failed))
 
-	page, err := repo.ListHistoryPage(context.Background(), 1, 20)
+	page, err := repo.ListHistoryPage(context.Background(), "", 1, 20)
 	if err != nil {
 		t.Fatalf("ListHistoryPage failed: %v", err)
 	}
@@ -179,7 +180,7 @@ func TestListHistoryPageReportsQueryFailure(t *testing.T) {
 	status.listErr = errors.New("firestore down")
 	repo := newTestRepositoryWithStatus(newMemStore(), status)
 
-	if _, err := repo.ListHistoryPage(context.Background(), 1, 20); err == nil {
+	if _, err := repo.ListHistoryPage(context.Background(), "", 1, 20); err == nil {
 		t.Fatal("ListHistoryPage() error = nil, want the query failure")
 	}
 }

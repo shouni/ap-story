@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/shouni/go-comic-kit/comic"
-
 	"github.com/shouni/go-comic-kit/ports"
+	"github.com/shouni/go-remote-io/remoteio"
+
+	"github.com/shouni/ap-story/internal/domain"
 )
 
 // OutlineStep generates a new MangaState holding only the chapter outline from the Task's input
@@ -52,7 +55,25 @@ func (OutlineStep) Execute(ctx context.Context, pc *Context) error {
 	manga.TextModel = pc.Task.TextModel
 	manga.ImageModel = pc.Task.ModelOverride
 	pc.Manga = manga
+	saveManuscript(ctx, pc)
 	return nil
+}
+
+// saveManuscript keeps the manuscript beside the state (comics/{jobID}/source.txt), so a
+// caller can map a panel's sung lines back to the manuscript's line numbers
+// (GET /jobs/{jobID}/panels). Only an inline manuscript is kept: a URL is read by the kit, and
+// reading it a second time here could return something else. It is a record, not an input,
+// so a failed write is logged and the work goes on.
+func saveManuscript(ctx context.Context, pc *Context) {
+	if pc.Writer == nil || strings.TrimSpace(pc.Task.SourceText) == "" {
+		return
+	}
+	path := domain.ManuscriptPath(pc.OutputDir)
+	if err := pc.Writer.Write(ctx, path, strings.NewReader(pc.Task.SourceText),
+		remoteio.WithContentType("text/plain; charset=utf-8")); err != nil {
+		slog.WarnContext(ctx, "could not save the manuscript; panel lyrics will have no line numbers",
+			"path", path, "error", err)
+	}
 }
 
 // AllChapterScriptsStep generates the name (panels) for every chapter of pc.Manga.

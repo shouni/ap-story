@@ -9,8 +9,8 @@ import (
 )
 
 // TestRosterOperationsRebuildOnlyWhenTheRosterChanges pins that go-comic-kit operations follow a
-// reloaded characters.json, and that an unchanged roster reuses the same set (and so the same
-// call guard) instead of rebuilding per job.
+// reloaded characters.json, and that an unchanged roster reuses the same set instead of
+// rebuilding per job.
 func TestRosterOperationsRebuildOnlyWhenTheRosterChanges(t *testing.T) {
 	t.Parallel()
 

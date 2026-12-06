@@ -87,6 +87,17 @@ func (DefaultPlanner) Plan(task *domain.Task) ([]Step, error) {
 			DuplicateStateStep{},
 			SaveStateStep{},
 		}, nil
+	case domain.TaskCommandComposeKeyframes:
+		// Import → every panel, saving at each break like compose_comic. A keyframe set has no
+		// pages, so the plan ends after the panels. The job ID is newly minted, so an existing
+		// state means a redelivery: the import is skipped and drawn panels are kept.
+		return []Step{
+			LoadStateIfExistsStep{},
+			ImportCutListStep{},
+			SaveStateStep{},
+			AllPanelsStep{SkipGenerated: true},
+			SaveStateStep{},
+		}, nil
 	default:
 		return nil, fmt.Errorf("no step plan for command %q", task.Command)
 	}

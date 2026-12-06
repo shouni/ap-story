@@ -23,6 +23,8 @@ func slackSuccessTitle(command domain.TaskCommand) string {
 		// Nothing was generated: the notice says so, because "漫画生成" reads as finished pages
 		// while the copy has none yet.
 		return "📄 作品の複製が完了しました（台本を訳してからページを合成してください）"
+	case domain.TaskCommandComposeKeyframes:
+		return "🎞️ キーフレーム生成が完了しました"
 	default:
 		return "🎬 漫画生成ジョブが完了しました"
 	}
@@ -30,8 +32,11 @@ func slackSuccessTitle(command domain.TaskCommand) string {
 
 // slackErrorTitle returns the failure notice's title for the command.
 func slackErrorTitle(command domain.TaskCommand) string {
-	if command == domain.TaskCommandGenerateDesignSheet {
+	switch command {
+	case domain.TaskCommandGenerateDesignSheet:
 		return "❌ デザインシート生成でエラーが発生しました"
+	case domain.TaskCommandComposeKeyframes:
+		return "❌ キーフレーム生成でエラーが発生しました"
 	}
 	return "❌ 漫画生成ジョブでエラーが発生しました"
 }

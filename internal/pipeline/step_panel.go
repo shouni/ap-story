@@ -3,8 +3,6 @@ package pipeline
 import (
 	"context"
 	"fmt"
-
-	"github.com/shouni/go-comic-kit/ports"
 )
 
 // AllPanelsStep generates every panel of pc.Manga. It is used by compose_comic's batch generation.
@@ -23,18 +21,9 @@ func (s AllPanelsStep) Execute(ctx context.Context, pc *Context) error {
 		return fmt.Errorf("panels: manga state is nil")
 	}
 
-	manga, err := pc.Ops.Panel.GenerateAllPanels(ctx, pc.Manga, ports.BatchOptions{
-		Seed:        pc.Task.Seed,
-		Model:       pc.imageModel(),
-		AspectRatio: pc.aspectRatio(),
-		ImageSize:   pc.Layout.PanelImageSize,
-		StyleMode:   pc.styleMode(),
-		OutputDir:   pc.OutputDir,
-		// With a chapter given, generate only that chapter. Images are the most expensive stage, so
-		// the unit of checking can match the script's (per chapter).
-		ChapterID:     pc.Task.ChapterID,
-		SkipGenerated: s.SkipGenerated,
-	})
+	// With a chapter given, only that chapter is generated (batchOptions carries Task.ChapterID).
+	// Images are the most expensive stage, so the unit of checking can match the script's.
+	manga, err := pc.Ops.Panel.GenerateAllPanels(ctx, pc.Manga, pc.batchOptions(pc.panelImageSize(), s.SkipGenerated))
 	// Even when part of a batch fails, it returns the state recording the successes along with the error.
 	// Unless it is received on error too, generated images are left in GCS with no reference from
 	// the state (Runner.savePartialResults saves it).
@@ -56,17 +45,7 @@ func (SinglePanelStep) Name() string { return "panel" }
 
 // Execute generates or regenerates only the panel in Task.PanelID.
 func (SinglePanelStep) Execute(ctx context.Context, pc *Context) error {
-	opts := ports.GenerateOptions{
-		Seed:           pc.Task.Seed,
-		EditPrompt:     pc.Task.EditPrompt,
-		PromptOverride: pc.Task.PromptOverride,
-		Model:          pc.imageModel(),
-		AspectRatio:    pc.aspectRatio(),
-		ImageSize:      pc.Layout.PanelImageSize,
-		StyleMode:      pc.styleMode(),
-		OutputDir:      pc.OutputDir,
-	}
-	manga, err := pc.Ops.Panel.GeneratePanel(ctx, pc.Manga, pc.Task.PanelID, opts)
+	manga, err := pc.Ops.Panel.GeneratePanel(ctx, pc.Manga, pc.Task.PanelID, pc.imageOptions(pc.panelImageSize()))
 	if err != nil {
 		return fmt.Errorf("panel: panel %q: %w", pc.Task.PanelID, err)
 	}

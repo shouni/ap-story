@@ -2,8 +2,11 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/shouni/go-serve-kit/respond"
@@ -18,12 +21,30 @@ import (
 // at the end. Things only one kind of reader has (input forms, regeneration instructions, image
 // transfers and so on) are separate resources and do not live here.
 
-// JobList returns the list of works (compose_comic jobs) (GET /jobs?page=).
+// historyListData is the data passed to the history.html template: one page of one kind.
+type historyListData struct {
+	domain.ComicHistoryPage
+	// Kind is the listed kind, which the tabs and the pager links keep.
+	Kind domain.JobKind
+	// Keyframes says the listed kind is keyframes (its rows have no chapters or pages).
+	Keyframes bool
+}
+
+// JobList returns the list of works (GET /jobs?page=), or of keyframe sets with ?kind=keyframes.
+//
+// The two are separate listings, not one mixed list, because a row means something different:
+// a work is read as pages, a keyframe set is a list of stills handed to a video pipeline. An
+// unknown kind is a 400, not the works: a typo should not look like an empty listing.
 func (h *Handler) JobList(w http.ResponseWriter, r *http.Request) {
-	page := parseHistoryPage(r)
-	historyPage, err := h.repository.ListHistoryPage(r.Context(), page, defaultHistoryPageSize)
+	kind, err := parseListKind(r)
 	if err != nil {
-		respond.ServerError(w, r, http.StatusInternalServerError, err, "failed to list comic history")
+		respond.Error(w, r, http.StatusBadRequest, err.Error())
+		return
+	}
+	page := parseHistoryPage(r)
+	historyPage, err := h.repository.ListHistoryPage(r.Context(), kind, page, defaultHistoryPageSize)
+	if err != nil {
+		respond.ServerError(w, r, http.StatusInternalServerError, err, "failed to list comic history", "kind", kind)
 		return
 	}
 
@@ -31,7 +52,27 @@ func (h *Handler) JobList(w http.ResponseWriter, r *http.Request) {
 		respond.JSON(w, r, http.StatusOK, historyPage)
 		return
 	}
-	h.render(w, r, http.StatusOK, "history.html", "作品履歴", historyPage)
+	title := "作品履歴"
+	if kind == domain.JobKindKeyframes {
+		title = "キーフレーム"
+	}
+	h.render(w, r, http.StatusOK, "history.html", title, historyListData{
+		ComicHistoryPage: historyPage,
+		Kind:             kind,
+		Keyframes:        kind == domain.JobKindKeyframes,
+	})
+}
+
+// parseListKind reads ?kind=. Empty means the works (comic).
+func parseListKind(r *http.Request) (domain.JobKind, error) {
+	raw := domain.JobKind(strings.TrimSpace(r.URL.Query().Get("kind")))
+	if raw == "" {
+		return domain.JobKindComic, nil
+	}
+	if slices.Contains(domain.ListableJobKinds(), raw) {
+		return raw, nil
+	}
+	return "", fmt.Errorf("kind は %s / %s のいずれかです", domain.JobKindComic, domain.JobKindKeyframes)
 }
 
 // jobDocument is the JSON response of GET /jobs/{jobID}.
