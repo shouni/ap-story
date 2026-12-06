@@ -135,16 +135,16 @@ and they are registered regardless of role.
 | `GET` | `/` | Home page (shows a few recent works) |
 | `GET` | `/compose` | Script generation form. Choose the script mode, art-style mode, text model, dialogue language, image ratio and cast. **The image model is chosen on the work's detail page** |
 | `GET` | `/compose/design-sheet` | Standalone design-sheet form. `?character_id=` preselects a character |
-| `GET` | `/comic-options` | The script modes and art-style modes (with descriptions of their use) and model lists (the head is the default) a generation job can specify, with `langs` and `aspect_ratios`, plus `keyframe_aspect_ratios` and `max_keyframe_cuts` for `compose_keyframes`. A script mode also lists its format (`cast`, `max_chapters`, `max_panels`) when it declares one. It is the allowlist at enqueue itself, the same content as the form's `<select>` |
-| `POST` | `/jobs` | Enqueue a job. A form body is the screen, a JSON body a machine. `command` is `compose_comic` (when omitted) or `generate_design_sheet`, or `compose_keyframes` (JSON only; a cut list, see below). The server mints the job ID. The JSON body is limited to 64 KiB. Accepted with `202` and `Location: /jobs/{jobID}` |
+| `GET` | `/comic-options` | The script modes and art-style modes (with descriptions of their use) and model lists (the head is the default) a generation job can specify, with `langs` and `aspect_ratios`, plus `keyframe_aspect_ratios` and `max_keyframe_cuts` for `compose_keyframes`, and for `compose_comic_script` and script edits the vocabularies `shots`, `prominences`, `dialogue_kinds`, `speakerless_dialogue_kinds`, `page_compositions`, `panel_aspect_ratios` and the `script_limits` (`max_tiers`, `max_tier_panels`, `max_page_panels`, `min_weight`, `max_weight`, `max_weight_ratio`, `max_panels`, `max_dialogues_per_panel`, `max_dialogue_runes`). A script mode also lists its format (`cast`, `max_chapters`, `max_panels`) when it declares one. It is the allowlist at enqueue itself, the same content as the form's `<select>` |
+| `POST` | `/jobs` | Enqueue a job. A form body is the screen, a JSON body a machine. `command` is `compose_comic` (when omitted) or `generate_design_sheet`, or, JSON only, `compose_keyframes` (a cut list) or `compose_comic_script` (a whole script, see "A script you wrote" below). The server mints the job ID. The JSON body is limited to 512 KiB. Accepted with `202` and `Location: /jobs/{jobID}` |
 | `GET` | `/jobs` | Works (every job except standalone design sheets), newest submission first. `?page=` (20 per page). One Firestore query plus a count; no `comic_state.json` is read. Works that are `queued` / `running` / `failed` are listed too, with `state`; one without a title yet shows its job ID. Browsers get the list page, `Accept: application/json` gets `items` and the paging fields. `?kind=keyframes` lists the keyframe sets instead (`compose_keyframes`); any other `kind` is a 400 |
-| `GET` | `/jobs/{jobID}` | One job, at the same URL from enqueue to delete. Browsers get the detail page (panel and page generation buttons, the script tab, individual regeneration). JSON gets the progress and, when the state can be read, the contents of `comic_state.json` under `comic`. Design-sheet jobs get the progress only |
+| `GET` | `/jobs/{jobID}` | One job, at the same URL from enqueue to delete. Browsers get the detail page (panel and page generation buttons, the script tab, individual regeneration). JSON gets the progress and, when the state can be read, the contents of `comic_state.json` under `comic`, plus `page_composition` (`model` / `layout`) and `slot_aspect_ratios` (panel ID → the ratio the panel is drawn at because its page has a recorded layout). Design-sheet jobs get the progress only |
 | `DELETE` | `/jobs/{jobID}` | Delete all artifacts and the job's progress document together (`204`). The screen's delete button also sends DELETE via fetch |
 | `GET` | `/jobs/{jobID}/script` | Returns only the editable part of the script (chapter headings and each panel's dialogue). No generation records or prompts |
-| `GET` | `/jobs/{jobID}/panels` | JSON only, for machines (a video pipeline): every panel in script order — `panel_id`, `source_id` (the cut ID of a keyframe), `chapter_id`, `image_uri` (`gs://`) and `image_url` (`/jobs/{jobID}/images/...`, a redirect to a signed URL; both empty until drawn), `aspect_ratio` (as requested, else the work's), `image_size`, `shot`, `characters` (`character_id`, `prominence`) and `lyrics` — each sung line (`kind: "lyric"`) as `{"text", "line_index"}`, where `line_index` is the zero-based line of the manuscript with the same text after trimming, or `null`. The top level has `job_id`, `title`, `purpose` (`comic` / `keyframes`), `aspect_ratio` and `manuscript`: `kept`, `none` (a URL source, a keyframe set or an older work: every index is `null`) or `unreadable` |
-| `PUT` | `/jobs/{jobID}/script` | Save the script. Only the dialogue's text, speaker and kind can be replaced; **adding, removing or reordering panels is rejected.** The pages to recompose are returned in `affected_pages`. `409` while the job is `queued` / `running` |
+| `GET` | `/jobs/{jobID}/panels` | JSON only, for machines (a video pipeline): every panel in script order — `panel_id`, `source_id` (the cut ID of a keyframe), `chapter_id`, `image_uri` (`gs://`) and `image_url` (`/jobs/{jobID}/images/...`, a redirect to a signed URL; both empty until drawn), `aspect_ratio` (as requested, else the work's), `slot_aspect_ratio` (the ratio its slot on the page asks for, when the page has a recorded layout), `image_size`, `shot`, `characters` (`character_id`, `prominence`) and `lyrics` — each sung line (`kind: "lyric"`) as `{"text", "line_index"}`, where `line_index` is the zero-based line of the manuscript with the same text after trimming, or `null`. The top level has `job_id`, `title`, `purpose` (`comic` / `keyframes`), `aspect_ratio`, `page_composition` and `manuscript`: `kept`, `none` (a URL source, a keyframe set or an older work: every index is `null`) or `unreadable` |
+| `PUT` | `/jobs/{jobID}/script` | Save the script. Only the dialogue's text, speaker and kind can be replaced; **adding, removing or reordering panels is rejected.** The pages to recompose are returned in `affected_pages`. On a work laid out in code (`page_composition: layout`) the composed ones among them are lettered again right away: `reletter_pages` is queued on the job and reported as `relettering` (`{"pages": [...]}`, plus `error` when it could not be queued). `409` while the job is `queued` / `running` |
 | `POST` | `/jobs/{jobID}/regenerate` | Enqueue a regeneration job (a `command` other than `compose_comic`, and its parameters). The URL's `job_id` is used and the body's value is ignored. `202` and `Location` |
-| `POST` | `/jobs/{jobID}/duplicate` | Copy a work into a new job for another language (JSON `{"lang": "en"}`). The script and the panel images are copied; the pages are not. `404` when the work does not exist, `409` while it is `queued` / `running`. `202` and `Location` of the copy |
+| `POST` | `/jobs/{jobID}/duplicate` | Copy a work into a new job for another language (JSON `{"lang": "en"}`, optionally `"page_composition"`; empty keeps the source's). The script and the panel images are copied; the pages are not. `404` when the work does not exist, `409` while it is `queued` / `running`. `202` and `Location` of the copy |
 | `GET` | `/jobs/{jobID}/images/*` | Redirect (302) to a signed URL of a panel or page image |
 | `GET` | `/characters` | Character list. Browsers get thumbnails of the master reference images; JSON gets id, name and reference_url (image URLs stay `gs://`) |
 | `GET` | `/characters/{characterID}` | Character detail. Browsers get the master reference images per size / aspect ratio, the supplementary sheets by kind (expressions / separate costume / props, with unregistered kinds marked) and the latest 12 design-sheet generations; JSON gets `sheets` (kind → gs:// URI) and the whole generation history (newest first) |
@@ -196,10 +196,12 @@ run the go-comic-kit operation → save the state", and `render_comic` skips pan
 | `regenerate_page` | Composes / recomposes one page | `job_id`, `page` |
 | `duplicate_comic` | Copies another work's script and panel images into this job, without its pages, and records `lang` on the copy. Nothing is generated | `job_id`, `source_job_id` |
 | `compose_keyframes` | Imports a cut list as a keyframe set (one standalone still per cut, no script, no pages), then draws every cut. `regenerate_panel` redoes one cut; `render_comic` fills in cuts a failed run left out and composes no pages | `cuts` |
+| `reletter_pages` | Composes pages of a work laid out in code (`page_composition: layout`) again so edited dialogue reaches them. No image is generated. Refused on a model-composed work (use `regenerate_page`) | `job_id` (`pages`, empty: every composed page) |
+| `compose_comic_script` | Imports a script you wrote whole (chapters, pages, tier layouts, panels, dialogue) without generating any text, then draws every panel and composes every page. `stop_after_script` stops after the import. `regenerate_chapter_script` is refused on such a work | `script` |
 
 | Field | Description |
 | --- | --- |
-| `command` | One of the eight above. `POST /jobs` accepts `compose_comic` (may be omitted), `generate_design_sheet` and `compose_keyframes`; `POST /jobs/{jobID}/duplicate` builds `duplicate_comic`; `POST /jobs/{jobID}/regenerate` accepts the rest. |
+| `command` | One of the ten above. `POST /jobs` accepts `compose_comic` (may be omitted), `generate_design_sheet`, `compose_keyframes` and `compose_comic_script`; `POST /jobs/{jobID}/duplicate` builds `duplicate_comic`; `POST /jobs/{jobID}/regenerate` accepts the rest. |
 | `job_id` | The job's identifier. For `POST /jobs` the server mints it; for `regenerate` the URL's is used. It also decides where the artifacts go. |
 | `source_url` / `source_text` | The manuscript for `compose_comic`. Exactly one of them. |
 | `script_mode` / `style_mode` | The script mode (`.md` files in `assets/prompts/outline` and `chapter`; the file name is the mode name) and the art-style mode (`assets/prompts/styles.json`). Listed by `GET /comic-options`. |
@@ -207,6 +209,8 @@ run the go-comic-kit operation → save the state", and `render_comic` skips pan
 | `aspect_ratio` (comic) | The ratio of a `compose_comic` work's panels and pages: `3:4` / `9:16` / `1:1`. Empty means `IMAGE_ASPECT_RATIO`. Recorded on the work, so later jobs draw at the same ratio. |
 | `character_ids` (comic) | The cast of a `compose_comic` work: the only characters its script may use. Empty means the script mode's own `cast`, or every character when the mode declares none. |
 | `source_job_id` | The work `duplicate_comic` copies from. |
+| `page_composition` | How a work's pages are composed, recorded on it: `model` (the image model draws each page from the panels and letters it; the default of `compose_comic`) or `layout` (laid out and lettered in code, no AI call; the default of `compose_comic_script`). `compose_comic` (JSON), `compose_comic_script` and `duplicate_comic` take it. |
+| `pages` | The pages `reletter_pages` composes again. |
 | `title`, `cuts` (keyframes) | The keyframe set's title and its cut list, in order, at most 30 cuts (`max_keyframe_cuts`; one job is one Cloud Tasks dispatch, so a longer list is split into several jobs). Each cut is `{"id", "shot", "setting", "visual_anchor", "characters"}`: `id` (required, unique, up to 64 characters) comes back as `source_id` on its panel, `visual_anchor` (required) is what the still shows, and `characters` are `{"character_id", "prominence", "emotion", "action", "position"}` (an empty `prominence` means primary). |
 | `character_ids`, `aspect_ratio` (keyframes) | The cast of a keyframe set (every character a cut names must be registered and, when the cast is given, in it; otherwise 400) and its ratio: `16:9` (default) / `9:16` / `1:1` / `3:4`. The JSON of `POST /jobs` also takes `style_mode`, `image_model` and `seed`. |
 | `text_model` | The model that writes the script. Empty means the head of `GEMINI_MODELS`. The JSON of `POST /jobs` also accepts `image_model`, which becomes the task's `model_override`. |
@@ -239,6 +243,59 @@ all use the recorded choices, so one work never switches to a different model or
   "edit_prompt": "make the expression a smile"
 }
 ```
+
+**A script you wrote (`compose_comic_script`)**
+
+An agent that writes the script itself sends it whole instead of a manuscript; no Gemini call writes anything.
+Each page lists its tiers top to bottom, and each tier its panels in reading order (right to left on a Japanese
+page) with relative widths; a tier's `height` is relative to the page's other tiers. Omitted (or 0) means an even share.
+
+```json
+{
+  "command": "compose_comic_script",
+  "title": "Rooftop",
+  "lang": "ja",
+  "aspect_ratio": "3:4",
+  "character_ids": ["char_a", "char_b"],
+  "script": {"chapters": [{"title": "After school", "pages": [{"tiers": [
+    {"panels": [{"id": "p1", "shot": "wide", "setting": "school rooftop, dusk", "visual_anchor": "the empty rooftop",
+      "dialogues": [{"kind": "narration", "text": "放課後の屋上。"}]}]},
+    {"height": 2, "panels": [
+      {"id": "p2", "width": 6, "shot": "medium", "visual_anchor": "char_a finds char_b",
+       "characters": [{"character_id": "char_a", "position": "right", "emotion": "relieved"},
+                      {"character_id": "char_b", "position": "left"}],
+       "dialogues": [{"speaker_id": "char_a", "kind": "speech", "text": "やっと見つけた！"}]},
+      {"id": "p3", "width": 4, "shot": "close-up", "visual_anchor": "char_b's face",
+       "characters": [{"character_id": "char_b", "emotion": "surprised"}]}
+    ]}
+  ]}]}]}
+}
+```
+
+- **Limits** (all in `GET /comic-options` → `script_limits`): at most 5 tiers and 8 panels per page, 3 per tier,
+  48 panels per job, 12 chapters; weights 0 or 1-100 with the largest at most 4 times the smallest within a tier
+  (widths) or a page (heights); up to 3 dialogue lines per panel, 120 characters each.
+- **Vocabularies** (also in `GET /comic-options`): `shot` is one of `close-up` / `medium` / `wide` / `bird's-eye`
+  (or empty), `prominence` one of `primary` / `secondary` / `background`, `kind` one of `speech` / `thought` /
+  `shout` / `narration` / `sfx` / `lyric`. Only `narration`, `sfx` and `lyric` may have no `speaker_id`.
+- Panel IDs are yours (unique, up to 64 characters) and come back as `source_id`; the panels themselves get
+  `ch01-p01` … as in any work. Every character named in a panel or as a speaker must be registered and, when
+  `character_ids` is given, in it. Anything else is a 400 naming the panel.
+- Every panel is drawn at the accepted ratio nearest its slot (`slot_aspect_ratio`), so placing it on the page
+  crops very little. A generated work gets its layouts planned the same way when a chapter is written.
+- The body also takes `description`, `style_mode`, `image_model`, `page_composition` (see below), `stop_after_script`
+  and `source_text` (a manuscript kept only as a record, for `/panels`' `line_index`).
+- The script's dialogue is edited afterwards with `PUT /jobs/{jobID}/script`, like any work's.
+
+**Pages laid out in code (`page_composition: layout`)**
+
+go-comic-kit places every drawn panel into its slot on the page (a light center crop), frames it, and letters the dialogue
+itself: balloons with tails toward the speaker's side, thought clouds, shout bursts, narration boxes, sound effects, and a
+band along the bottom for sung lines; vertical on a Japanese page, horizontal on an English one. The panel prompts ask the
+model to keep the corner where reading starts (top right on a Japanese page, top left on an English one) calm for the
+balloons. Composing a page costs no AI call, so a script edit re-letters the composed pages it touched on its own, and an
+edit to a page with `edit_prompt` is refused (edit its script or its panels instead). Lettering that does not fit its panel
+fails the job naming the panel. The font is Noto Sans JP Bold (`assets/fonts/`, SIL Open Font License 1.1).
 
 **GCS layout**
 
@@ -368,7 +425,7 @@ ap-story/
 ├── Dockerfile               # scratch image (static binary only)
 ├── cloudbuild.yaml          # build and deploy to the two services
 ├── cmd/backfill-status/     # one-off: create Firestore progress documents for jobs made before the move (not in the image)
-├── assets/                  # embedded (prompts/outline and chapter *.md, prompts/styles.json, templates/*.html, static/)
+├── assets/                  # embedded (prompts/outline and chapter *.md, prompts/styles.json, templates/*.html, static/, fonts/ for lettering)
 └── internal/
     ├── config/              # loading environment variables and per-role validation
     ├── server/              # chi router, graceful shutdown
@@ -386,3 +443,4 @@ ap-story/
 ## 📜 License
 
 * This project is released under the [MIT License](https://opensource.org/licenses/MIT).
+* `assets/fonts/NotoSansJP-Bold.otf` is Noto Sans JP, licensed under the SIL Open Font License 1.1 (`assets/fonts/OFL-NotoSansJP.txt`).

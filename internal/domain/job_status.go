@@ -115,8 +115,8 @@ func NewJobStatus(task Task, state JobState) JobStatus {
 	switch task.Command {
 	case TaskCommandComposeComic:
 		status.StyleMode = task.StyleMode
-	case TaskCommandComposeKeyframes:
-		// The caller names the set, so the row has its title from the moment it is queued.
+	case TaskCommandComposeKeyframes, TaskCommandComposeComicScript:
+		// The caller names the set or the work, so the row has its title from the moment it is queued.
 		status.StyleMode = task.StyleMode
 		status.Title = strings.TrimSpace(task.Title)
 	}

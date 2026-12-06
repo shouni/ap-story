@@ -258,3 +258,28 @@ func TestKeyframeJobsHaveTheirOwnKind(t *testing.T) {
 		t.Errorf("ListableJobKinds() = %v, want comic and keyframes only", ListableJobKinds())
 	}
 }
+
+func TestValidateSubmissionPageCompositionAndRelettering(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		task Task
+		ok   bool
+	}{
+		"compose layout":    {Task{Command: TaskCommandComposeComic, JobID: "j", SourceText: "x", PageComposition: "layout"}, true},
+		"compose unknown":   {Task{Command: TaskCommandComposeComic, JobID: "j", SourceText: "x", PageComposition: "collage"}, false},
+		"duplicate layout":  {Task{Command: TaskCommandDuplicateComic, JobID: "j", SourceJobID: "s", PageComposition: "layout"}, true},
+		"duplicate unknown": {Task{Command: TaskCommandDuplicateComic, JobID: "j", SourceJobID: "s", PageComposition: "x"}, false},
+		"reletter all":      {Task{Command: TaskCommandReletterPages, JobID: "j"}, true},
+		"reletter pages":    {Task{Command: TaskCommandReletterPages, JobID: "j", Pages: []int{1, 3}}, true},
+		"reletter page 0":   {Task{Command: TaskCommandReletterPages, JobID: "j", Pages: []int{0}}, false},
+	} {
+		if err := tc.task.ValidateSubmission(); (err == nil) != tc.ok {
+			t.Errorf("%s: err = %v, want ok %v", name, err, tc.ok)
+		}
+	}
+	a := Task{Command: TaskCommandReletterPages, JobID: "j", Pages: []int{1}}
+	b := Task{Command: TaskCommandReletterPages, JobID: "j", Pages: []int{2}}
+	if a.TaskName() == b.TaskName() {
+		t.Error("relettering different pages in the same second shares a task name")
+	}
+}

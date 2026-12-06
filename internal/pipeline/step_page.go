@@ -54,3 +54,39 @@ func (SinglePageStep) Execute(ctx context.Context, pc *Context) error {
 	pc.Manga = manga
 	return nil
 }
+
+// ReletterPagesStep composes Task.Pages again on a work whose pages are laid out in code, so
+// edited dialogue reaches the lettering. It calls no image model: go-comic-kit places the drawn
+// panels and letters them again. Empty Task.Pages means every page composed so far.
+//
+// It refuses a model-composed work, where composing a page is an image generation: the handler
+// refuses the command first, and this is the guard for a task that reaches the worker anyway.
+type ReletterPagesStep struct{}
+
+// Name returns the step name.
+func (ReletterPagesStep) Name() string { return "reletter_pages" }
+
+// Execute composes the pages again.
+func (ReletterPagesStep) Execute(ctx context.Context, pc *Context) error {
+	if pc.Manga == nil {
+		return fmt.Errorf("reletter_pages: manga state is nil")
+	}
+	if !pc.Manga.LaysOutPages() {
+		return fmt.Errorf("reletter_pages: the work's pages are composed by the image model; use regenerate_page")
+	}
+	pages := pc.Task.Pages
+	if len(pages) == 0 {
+		for _, artifact := range pc.Manga.Pages {
+			pages = append(pages, artifact.PageNumber)
+		}
+	}
+	for _, page := range pages {
+		manga, err := pc.Ops.Page.ComposePage(ctx, pc.Manga, page, pc.imageOptions(pc.Layout.PageImageSize))
+		if err != nil {
+			return fmt.Errorf("reletter_pages: page %d: %w", page, err)
+		}
+		pc.Manga = manga
+	}
+	slog.InfoContext(ctx, "relettered pages", "pages", pages)
+	return nil
+}

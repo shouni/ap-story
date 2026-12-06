@@ -129,5 +129,5 @@ func stateObjectPath(pc *Context) (string, error) {
 	if pc.OutputDir == "" {
 		return "", fmt.Errorf("output dir is not set")
 	}
-	return asset.StatePath(pc.OutputDir)
+	return asset.StateLocation(pc.OutputDir), nil
 }

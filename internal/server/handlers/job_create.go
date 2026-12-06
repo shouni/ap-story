@@ -36,6 +36,9 @@ type composeComicRequest struct {
 	// CharacterIDs are the only characters the script may use. Empty means the script mode's own
 	// cast, or every character when the mode declares none.
 	CharacterIDs []string `json:"character_ids"`
+	// PageComposition is how the pages are composed: "model" (the default, the image model draws
+	// the page and its lettering) or "layout" (laid out and lettered in code, no AI call).
+	PageComposition string `json:"page_composition"`
 }
 
 // enqueueResponse is the shared response of the enqueue endpoints.
@@ -71,6 +74,7 @@ func (h *Handler) newComposeTask(req composeComicRequest) (domain.Task, error) {
 		Lang:            strings.TrimSpace(req.Lang),
 		AspectRatio:     strings.TrimSpace(req.AspectRatio),
 		CharacterIDs:    trimmedIDs(req.CharacterIDs),
+		PageComposition: strings.TrimSpace(req.PageComposition),
 	}
 	return task, nil
 }
@@ -113,6 +117,9 @@ func (h *Handler) validateChoices(task domain.Task) error {
 func (h *Handler) validateCast(task domain.Task) error {
 	if task.Command == domain.TaskCommandComposeKeyframes {
 		return h.validateKeyframeCast(task)
+	}
+	if task.Command == domain.TaskCommandComposeComicScript {
+		return h.validateScriptCast(task)
 	}
 	if task.Command != domain.TaskCommandComposeComic {
 		return nil
@@ -192,9 +199,12 @@ func (h *Handler) createJobJSON(w http.ResponseWriter, r *http.Request) {
 		h.createDesignSheetJSON(w, r)
 	case domain.TaskCommandComposeKeyframes:
 		h.createKeyframesJSON(w, r)
+	case domain.TaskCommandComposeComicScript:
+		h.createComicScriptJSON(w, r)
 	default:
-		respond.ErrorJSON(w, r, http.StatusBadRequest, fmt.Sprintf("command は %s / %s / %s のいずれかです",
-			domain.TaskCommandComposeComic, domain.TaskCommandGenerateDesignSheet, domain.TaskCommandComposeKeyframes))
+		respond.ErrorJSON(w, r, http.StatusBadRequest, fmt.Sprintf("command は %s / %s / %s / %s のいずれかです",
+			domain.TaskCommandComposeComic, domain.TaskCommandGenerateDesignSheet, domain.TaskCommandComposeKeyframes,
+			domain.TaskCommandComposeComicScript))
 	}
 }
 
@@ -215,8 +225,11 @@ func (h *Handler) createJobForm(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// maxCreateJobBody is the limit on the JSON body of POST /jobs. The input is only short strings and choices.
-const maxCreateJobBody = 64 << 10
+// maxCreateJobBody is the limit on the JSON body of POST /jobs. Most input is short strings and
+// choices; a provided script (compose_comic_script) is the large one, at most
+// domain.MaxScriptPanels panels of a few hundred bytes each. The body becomes the Cloud Tasks
+// payload, whose limit is 1 MB, so this stays well under it.
+const maxCreateJobBody = 512 << 10
 
 // isJSONBody decides from Content-Type whether the body is JSON.
 func isJSONBody(r *http.Request) bool {

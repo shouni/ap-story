@@ -25,6 +25,9 @@ func slackSuccessTitle(command domain.TaskCommand) string {
 		return "📄 作品の複製が完了しました（台本を訳してからページを合成してください）"
 	case domain.TaskCommandComposeKeyframes:
 		return "🎞️ キーフレーム生成が完了しました"
+	case domain.TaskCommandReletterPages:
+		// No image was generated: the pages were placed and lettered again in code.
+		return "✍️ ページの写植し直しが完了しました"
 	default:
 		return "🎬 漫画生成ジョブが完了しました"
 	}

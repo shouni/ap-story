@@ -232,27 +232,11 @@ func countChangedLines(before, after []ScriptDialogue) int {
 // isKnownDialogueKind reports whether a speech-bubble kind is a value the page-composition prompt handles.
 // The empty string is treated as speech (the default case of prompts.writePanelDialogues), so it is allowed.
 func isKnownDialogueKind(kind string) bool {
-	switch kind {
-	case "",
-		kitcomic.DialogueKindSpeech,
-		kitcomic.DialogueKindThought,
-		kitcomic.DialogueKindShout,
-		kitcomic.DialogueKindNarration,
-		kitcomic.DialogueKindSFX,
-		kitcomic.DialogueKindLyric:
-		return true
-	default:
-		return false
-	}
+	return kind == "" || slices.Contains(DialogueKinds(), kind)
 }
 
 // speakerOptional reports whether a line of this kind may have no speaker: a caption, a sound
 // effect, and a sung line, which belongs to the song rather than to whoever is in the panel.
 func speakerOptional(kind string) bool {
-	switch kind {
-	case kitcomic.DialogueKindNarration, kitcomic.DialogueKindSFX, kitcomic.DialogueKindLyric:
-		return true
-	default:
-		return false
-	}
+	return slices.Contains(SpeakerlessDialogueKinds(), kind)
 }

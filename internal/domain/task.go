@@ -46,6 +46,18 @@ const (
 	// a clean start image per cut. A panel that came out wrong is redone with regenerate_panel,
 	// and render_comic fills in panels a failed run left out (pages are skipped for keyframes).
 	TaskCommandComposeKeyframes TaskCommand = "compose_keyframes"
+	// TaskCommandComposeComicScript draws a comic from a script the caller wrote whole
+	// (Script): chapters, pages, the tier layout of every page, panels and dialogue. No text is
+	// generated: go-comic-kit imports the script as written, then every panel is drawn and the
+	// pages composed (laid out and lettered in code by default, PageComposition). It exists for
+	// an agent that writes the script itself rather than have Gemini write one.
+	TaskCommandComposeComicScript TaskCommand = "compose_comic_script"
+	// TaskCommandReletterPages composes the given pages (Pages; empty means every composed
+	// page) of a work whose pages are laid out in code (page_composition "layout") again, so a
+	// script edit reaches the lettering. No image is generated: the drawn panels are placed and
+	// lettered again. A model-composed work is refused, since there it would be an image
+	// generation per page.
+	TaskCommandReletterPages TaskCommand = "reletter_pages"
 )
 
 // Languages a work's page text can be drawn in. The empty string means LangJapanese: works
@@ -104,9 +116,17 @@ type Task struct {
 	// SourceJobID is the work duplicate_comic copies from.
 	SourceJobID string `json:"source_job_id,omitempty"`
 
-	// --- compose_keyframes ---
-	// Title names the set of keyframes (recorded as the state's title).
+	// --- compose_keyframes, compose_comic_script ---
+	// Title names the set of keyframes or the work (recorded as the state's title).
 	Title string `json:"title,omitempty"`
+	// Description is a provided script's synopsis (recorded on the state).
+	Description string `json:"description,omitempty"`
+	// Script is the provided script of compose_comic_script.
+	Script *ComicScript `json:"script,omitempty"`
+	// PageComposition is how the work's pages are composed (one of PageCompositions), for
+	// compose_comic (empty: the image model), compose_comic_script (empty: laid out in code)
+	// and duplicate_comic (empty: the source's). It is recorded on the state.
+	PageComposition string `json:"page_composition,omitempty"`
 	// Cuts are the cut list, in order (at most MaxKeyframeCuts).
 	Cuts []KeyframeCut `json:"cuts,omitempty"`
 
@@ -141,6 +161,10 @@ type Task struct {
 
 	// --- regenerate_page ---
 	Page int `json:"page,omitempty"`
+
+	// --- reletter_pages ---
+	// Pages are the page numbers to compose again. Empty means every composed page.
+	Pages []int `json:"pages,omitempty"`
 
 	// --- shared by regenerate_panel / regenerate_page (corresponds to go-comic-kit's GenerateOptions) ---
 	// When Seed is nil, the previous generation condition of the target (GenerationRecord.UsedSeed) is reused.
@@ -204,12 +228,33 @@ func (t Task) ValidateSubmission() error {
 		if t.SourceJobID == t.JobID {
 			return fmt.Errorf("source_job_id must differ from job_id: a work cannot be copied onto itself")
 		}
-		return validateLang(t.Lang)
+		if err := validateLang(t.Lang); err != nil {
+			return err
+		}
+		return validatePageComposition(t.PageComposition)
+	case TaskCommandReletterPages:
+		for _, page := range t.Pages {
+			if page <= 0 {
+				return fmt.Errorf("pages must be positive integers for command %q", TaskCommandReletterPages)
+			}
+		}
+		return nil
 	case TaskCommandComposeKeyframes:
 		if err := validateKeyframeCuts(t.Cuts); err != nil {
 			return err
 		}
 		return validateKeyframeAspectRatio(t.AspectRatio)
+	case TaskCommandComposeComicScript:
+		if err := validateComicScript(t.Script); err != nil {
+			return err
+		}
+		if err := validateLang(t.Lang); err != nil {
+			return err
+		}
+		if err := validateComicAspectRatio(t.AspectRatio); err != nil {
+			return err
+		}
+		return validatePageComposition(t.PageComposition)
 	default:
 		return fmt.Errorf("unsupported command: %s", t.Command)
 	}
@@ -222,7 +267,16 @@ func (t Task) validateComposeComicSubmission() error {
 	if err := validateLang(t.Lang); err != nil {
 		return err
 	}
-	if t.AspectRatio != "" && !slices.Contains(ComicAspectRatios(), t.AspectRatio) {
+	if err := validateComicAspectRatio(t.AspectRatio); err != nil {
+		return err
+	}
+	return validatePageComposition(t.PageComposition)
+}
+
+// validateComicAspectRatio accepts an empty ratio (the deployment's default) or one of
+// ComicAspectRatios.
+func validateComicAspectRatio(ratio string) error {
+	if ratio != "" && !slices.Contains(ComicAspectRatios(), ratio) {
 		return fmt.Errorf("aspect_ratio must be one of %s", strings.Join(ComicAspectRatios(), " / "))
 	}
 	return nil
@@ -302,6 +356,12 @@ func (t Task) taskTarget() string {
 		return t.PanelID
 	case TaskCommandRegeneratePage:
 		return fmt.Sprintf("p%d", t.Page)
+	case TaskCommandReletterPages:
+		pages := make([]string, len(t.Pages))
+		for i, page := range t.Pages {
+			pages[i] = fmt.Sprintf("p%d", page)
+		}
+		return strings.Join(pages, "_")
 	default:
 		return ""
 	}
