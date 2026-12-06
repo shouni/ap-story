@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/shouni/go-comic-kit/comic"
 	"github.com/shouni/go-prompt-kit/frontmatter"
 	"go.yaml.in/yaml/v3"
 )
@@ -29,7 +30,7 @@ type ModeInfo struct {
 	// Category is the display group the options are bundled into (optional).
 	Category string `yaml:"category"`
 
-	// The three below are a script mode's format, declared in the outline template's front
+	// The fields below are a script mode's format, declared in the outline template's front
 	// matter. They belong to the mode because the template's wording assumes them: a mode
 	// written for two characters and one page reads wrong with five characters and eight chapters.
 	// A style preset never sets them.
@@ -40,6 +41,10 @@ type ModeInfo struct {
 	// 0 means the deployment's limit (MAX_CHAPTERS / MAX_PANELS_PER_CHAPTER).
 	MaxChapters int `yaml:"max_chapters"`
 	MaxPanels   int `yaml:"max_panels"`
+	// MaxPanelsPerPage caps the panels of one page, at most comic.MaxLayoutPanels. 0 means the
+	// deployment's limit (MAX_PANELS_PER_PAGE). A mode drawn as one page sets it to its
+	// max_panels, or a chapter longer than the deployment's page is broken onto two pages.
+	MaxPanelsPerPage int `yaml:"max_panels_per_page"`
 }
 
 // Label returns the text shown for the option.
@@ -69,8 +74,11 @@ func parseModeInfo(name, front string) (ModeInfo, error) {
 	if err := frontmatter.Decode(front, &info, yaml.Unmarshal); err != nil {
 		return ModeInfo{}, fmt.Errorf("failed to parse the front matter (mode: %s): %w", name, err)
 	}
-	if info.MaxChapters < 0 || info.MaxPanels < 0 {
-		return ModeInfo{}, fmt.Errorf("max_chapters and max_panels must not be negative (mode: %s)", name)
+	if info.MaxChapters < 0 || info.MaxPanels < 0 || info.MaxPanelsPerPage < 0 {
+		return ModeInfo{}, fmt.Errorf("max_chapters, max_panels and max_panels_per_page must not be negative (mode: %s)", name)
+	}
+	if info.MaxPanelsPerPage > comic.MaxLayoutPanels {
+		return ModeInfo{}, fmt.Errorf("max_panels_per_page %d is over the %d panels one page layout holds (mode: %s)", info.MaxPanelsPerPage, comic.MaxLayoutPanels, name)
 	}
 	return info, nil
 }
