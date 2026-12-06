@@ -135,16 +135,16 @@ SA と IAM の定義はインフラ側の Terraform にあります。
 | `GET` | `/` | Home 画面（直近の作品を数件表示） |
 | `GET` | `/compose` | 台本生成フォーム。台本モード・画風モード・テキストモデル・セリフの言語・画像の比率・登場キャラクターを選びます。**画像モデルは作品詳細で選びます** |
 | `GET` | `/compose/design-sheet` | デザインシート単体生成フォーム。`?character_id=` で事前選択できます |
-| `GET` | `/comic-options` | 生成ジョブに指定できる台本モード・画風モード（用途の説明付き）とモデル一覧（先頭が既定）、`langs` と `aspect_ratios`、`compose_keyframes` 用の `keyframe_aspect_ratios` と `max_keyframe_cuts`。台本モードが形式を宣言していれば、その形式（`cast`・`max_chapters`・`max_panels`）も返します。投入時の許可リストそのもので、フォームの `<select>` と同じ内容 |
-| `POST` | `/jobs` | ジョブを投入。本文がフォームなら画面、JSON なら機械です。`command` は `compose_comic`（省略時）か `generate_design_sheet`、または `compose_keyframes`（JSON のみ。カット表。後述）。ジョブ ID はサーバーが採番します。JSON 本文の上限は 64 KiB。受付は `202` と `Location: /jobs/{jobID}` |
+| `GET` | `/comic-options` | 生成ジョブに指定できる台本モード・画風モード（用途の説明付き）とモデル一覧（先頭が既定）、`langs` と `aspect_ratios`、`compose_keyframes` 用の `keyframe_aspect_ratios` と `max_keyframe_cuts`、`compose_comic_script` と台本編集用の語彙 `shots`・`prominences`・`dialogue_kinds`・`speakerless_dialogue_kinds`・`page_compositions`・`panel_aspect_ratios` と上限 `script_limits`（`max_tiers`・`max_tier_panels`・`max_page_panels`・`min_weight`・`max_weight`・`max_weight_ratio`・`max_panels`・`max_dialogues_per_panel`・`max_dialogue_runes`）。台本モードが形式を宣言していれば、その形式（`cast`・`max_chapters`・`max_panels`）も返します。投入時の許可リストそのもので、フォームの `<select>` と同じ内容 |
+| `POST` | `/jobs` | ジョブを投入。本文がフォームなら画面、JSON なら機械です。`command` は `compose_comic`（省略時）か `generate_design_sheet`、または JSON のみの `compose_keyframes`（カット表）か `compose_comic_script`（台本一式。後述の「自分で書いた台本」）。ジョブ ID はサーバーが採番します。JSON 本文の上限は 512 KiB。受付は `202` と `Location: /jobs/{jobID}` |
 | `GET` | `/jobs` | 作品（デザインシート単体生成を除くジョブ）を投入の新しい順に。`?page=`（1 ページ 20 件）。Firestore のクエリ 1 本と件数集計 1 本で、`comic_state.json` は読みません。`queued` / `running` / `failed` の作品も `state` 付きで並び、題名が未定のものはジョブ ID を出します。ブラウザには一覧画面、`Accept: application/json` には `items` とページ情報。`?kind=keyframes` ならキーフレーム（`compose_keyframes`）の一覧で、それ以外の `kind` は 400 |
-| `GET` | `/jobs/{jobID}` | ジョブ 1 件。投入から削除まで同じ URL です。ブラウザには詳細画面（コマ・ページの生成ボタン、台本タブ、個別の再生成）。JSON には進行状況と、state が読めれば `comic` に `comic_state.json` の内容。デザインシートのジョブは進行状況だけです |
+| `GET` | `/jobs/{jobID}` | ジョブ 1 件。投入から削除まで同じ URL です。ブラウザには詳細画面（コマ・ページの生成ボタン、台本タブ、個別の再生成）。JSON には進行状況と、state が読めれば `comic` に `comic_state.json` の内容、さらに `page_composition`（`model` / `layout`）と `slot_aspect_ratios`（コマ ID → ページに段組みが記録されているために、そのコマを描く比率）。デザインシートのジョブは進行状況だけです |
 | `DELETE` | `/jobs/{jobID}` | 成果物とジョブの進行状況ドキュメントをまとめて削除（`204`）。画面の削除ボタンも fetch で DELETE を送ります |
 | `GET` | `/jobs/{jobID}/script` | 台本のうち編集できる部分（章の見出しと各コマのセリフ）だけを返します。生成記録やプロンプトは含みません |
-| `GET` | `/jobs/{jobID}/panels` | 機械（動画パイプライン）向けの JSON 専用。全コマを台本順に返します — `panel_id`、`source_id`（キーフレームのカット ID）、`chapter_id`、`image_uri`（`gs://`）と `image_url`（`/jobs/{jobID}/images/...`、署名付き URL へのリダイレクト。未描画なら両方空）、`aspect_ratio`（生成時の指定、なければ作品の比率）、`image_size`、`shot`、`characters`（`character_id`・`prominence`）、`lyrics` — 歌詞（`kind: "lyric"`）ごとの `{"text", "line_index"}`。`line_index` は前後の空白を除いて同じ文面の原稿の行番号（0 始まり）で、なければ `null`。最上位は `job_id`・`title`・`purpose`（`comic` / `keyframes`）・`aspect_ratio`・`manuscript`（`kept`、`none`＝URL 指定・キーフレーム・以前の作品で全て `null`、`unreadable`） |
-| `PUT` | `/jobs/{jobID}/script` | 台本の保存。差し替えられるのはセリフの文面・話者・種別だけで、**コマの追加・削除・並べ替えは拒否します。** 合成し直すべきページを `affected_pages` で返します。ジョブが `queued` / `running` の間は `409` |
+| `GET` | `/jobs/{jobID}/panels` | 機械（動画パイプライン）向けの JSON 専用。全コマを台本順に返します — `panel_id`、`source_id`（キーフレームのカット ID）、`chapter_id`、`image_uri`（`gs://`）と `image_url`（`/jobs/{jobID}/images/...`、署名付き URL へのリダイレクト。未描画なら両方空）、`aspect_ratio`（生成時の指定、なければ作品の比率）、`slot_aspect_ratio`（ページに段組みが記録されているとき、枠が求める比率）、`image_size`、`shot`、`characters`（`character_id`・`prominence`）、`lyrics` — 歌詞（`kind: "lyric"`）ごとの `{"text", "line_index"}`。`line_index` は前後の空白を除いて同じ文面の原稿の行番号（0 始まり）で、なければ `null`。最上位は `job_id`・`title`・`purpose`（`comic` / `keyframes`）・`aspect_ratio`・`page_composition`・`manuscript`（`kept`、`none`＝URL 指定・キーフレーム・以前の作品で全て `null`、`unreadable`） |
+| `PUT` | `/jobs/{jobID}/script` | 台本の保存。差し替えられるのはセリフの文面・話者・種別だけで、**コマの追加・削除・並べ替えは拒否します。** 合成し直すべきページを `affected_pages` で返します。ページをコードで組む作品（`page_composition: layout`）では、そのうち合成済みのページをすぐに写植し直します。ジョブに `reletter_pages` を投入し、`relettering`（`{"pages": [...]}`。投入できなかったときは `error` も）で返します。ジョブが `queued` / `running` の間は `409` |
 | `POST` | `/jobs/{jobID}/regenerate` | 再生成ジョブの投入（`compose_comic` 以外の `command` とパラメータ）。`job_id` は URL のものを使い、本文の値は無視します。`202` と `Location` |
-| `POST` | `/jobs/{jobID}/duplicate` | 作品を別の言語用の新しいジョブに複製します（JSON `{"lang": "en"}`）。台本とコマ画像を写し、ページは写しません。作品が無ければ `404`、`queued` / `running` の間は `409`。`202` と複製先の `Location` |
+| `POST` | `/jobs/{jobID}/duplicate` | 作品を別の言語用の新しいジョブに複製します（JSON `{"lang": "en"}`。`"page_composition"` も指定でき、空なら複製元のまま）。台本とコマ画像を写し、ページは写しません。作品が無ければ `404`、`queued` / `running` の間は `409`。`202` と複製先の `Location` |
 | `GET` | `/jobs/{jobID}/images/*` | コマ・ページ画像への署名付き URL リダイレクト（302） |
 | `GET` | `/characters` | キャラクター一覧。ブラウザにはマスター参照画像のサムネイル付き、JSON には id・name・reference_url（画像 URL は `gs://` のまま） |
 | `GET` | `/characters/{characterID}` | キャラクター詳細。ブラウザにはサイズ / アスペクト比ごとのマスター参照画像、種類ごとの補助の設定画（表情 / 別の衣装 / 小物。未登録の種類も表示）、デザインシート生成履歴の最新 12 件。JSON には `sheets`（種類 → gs:// URI）と生成履歴の全件（新しい順） |
@@ -196,10 +196,12 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
 | `regenerate_page` | ページ 1 つを合成 / 再合成 | `job_id`, `page` |
 | `duplicate_comic` | 別の作品の台本とコマ画像をこのジョブへ複製します（ページは写しません）。複製先に `lang` を記録します。生成は行いません | `job_id`, `source_job_id` |
 | `compose_keyframes` | カット表をキーフレーム（1 カット 1 枚の単独の静止画。台本もページもなし）として取り込み、全カットを描きます。1 カットの描き直しは `regenerate_panel`、失敗した実行の残りは `render_comic`（ページは合成しません） | `cuts` |
+| `reletter_pages` | ページをコードで組む作品（`page_composition: layout`）のページを合成し直し、直したセリフを反映します。画像は生成しません。画像モデルで合成する作品には使えません（`regenerate_page` を使います） | `job_id`（`pages`。空なら合成済みの全ページ） |
+| `compose_comic_script` | 自分で書いた台本一式（章・ページ・段組み・コマ・セリフ）をテキスト生成なしで取り込み、全コマを描いて全ページを合成します。`stop_after_script` で取り込みの後に止まります。この作品には `regenerate_chapter_script` は使えません | `script` |
 
 | フィールド | 説明 |
 | --- | --- |
-| `command` | 上の 8 つのいずれか。`POST /jobs` は `compose_comic`（省略可）・`generate_design_sheet`・`compose_keyframes`、`POST /jobs/{jobID}/duplicate` は `duplicate_comic` を組み立て、`POST /jobs/{jobID}/regenerate` はそれ以外を受け付けます。 |
+| `command` | 上の 10 個のいずれか。`POST /jobs` は `compose_comic`（省略可）・`generate_design_sheet`・`compose_keyframes`・`compose_comic_script`、`POST /jobs/{jobID}/duplicate` は `duplicate_comic` を組み立て、`POST /jobs/{jobID}/regenerate` はそれ以外を受け付けます。 |
 | `job_id` | ジョブの識別子。`POST /jobs` ではサーバーが採番し、`regenerate` では URL のものを使います。成果物の置き場もこれで決まります。 |
 | `source_url` / `source_text` | `compose_comic` の原稿。どちらか 1 つ。 |
 | `script_mode` / `style_mode` | 台本モード（`assets/prompts/outline`・`chapter` の `.md`、ファイル名がモード名）と画風モード（`assets/prompts/styles.json`）。一覧は `GET /comic-options`。 |
@@ -207,6 +209,8 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
 | `aspect_ratio`（漫画） | `compose_comic` の作品のコマとページの比率。`3:4` / `9:16` / `1:1`。空なら `IMAGE_ASPECT_RATIO`。作品に記録され、あとのジョブも同じ比率で描きます。 |
 | `character_ids`（漫画） | `compose_comic` の作品の登場キャラクター。台本に出してよいのはこのキャラクターだけです。空なら台本モードの `cast`、モードが宣言していなければ全員。 |
 | `source_job_id` | `duplicate_comic` が複製する元の作品。 |
+| `page_composition` | 作品のページの組み方。作品に記録されます。`model`（画像モデルがコマからページを描いて写植する。`compose_comic` の既定）か `layout`（コードで組んで写植する。AI 呼び出しなし。`compose_comic_script` の既定）。`compose_comic`（JSON）・`compose_comic_script`・`duplicate_comic` が受け付けます。 |
+| `pages` | `reletter_pages` が合成し直すページ。 |
 | `title`, `cuts`（キーフレーム） | キーフレームの題名とカット表（順番どおり、最大 30 カット＝`max_keyframe_cuts`。1 ジョブは Cloud Tasks の 1 回の配信に収まる必要があるので、長い表は複数のジョブに分けます）。各カットは `{"id", "shot", "setting", "visual_anchor", "characters"}`。`id`（必須・重複不可・64 文字まで）はそのコマの `source_id` として返り、`visual_anchor`（必須）は静止画に描く内容、`characters` は `{"character_id", "prominence", "emotion", "action", "position"}`（`prominence` が空なら primary）です。 |
 | `character_ids`, `aspect_ratio`（キーフレーム） | キーフレームの登場キャラクター（カットに書くキャラクターは登録済みで、指定があればこの中にいること。違えば 400）と比率。`16:9`（既定）/ `9:16` / `1:1` / `3:4`。`POST /jobs` の JSON では `style_mode`・`image_model`・`seed` も受け付けます。 |
 | `text_model` | 台本を書くモデル。空なら `GEMINI_MODELS` の先頭。`POST /jobs` の JSON では `image_model` も受け付け、タスクの `model_override` になります。 |
@@ -239,6 +243,57 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
   "edit_prompt": "表情を笑顔にする"
 }
 ```
+
+**自分で書いた台本（`compose_comic_script`）**
+
+台本を自分で書くエージェントは、原稿の代わりに台本一式を送ります。Gemini は何も書きません。ページは段を上から順に、
+段はコマを読む順（日本語のページなら右から左）に、相対的な幅とともに並べます。段の `height` はそのページの他の段との相対的な高さで、
+省略（または 0）は均等です。
+
+```json
+{
+  "command": "compose_comic_script",
+  "title": "Rooftop",
+  "lang": "ja",
+  "aspect_ratio": "3:4",
+  "character_ids": ["char_a", "char_b"],
+  "script": {"chapters": [{"title": "After school", "pages": [{"tiers": [
+    {"panels": [{"id": "p1", "shot": "wide", "setting": "school rooftop, dusk", "visual_anchor": "the empty rooftop",
+      "dialogues": [{"kind": "narration", "text": "放課後の屋上。"}]}]},
+    {"height": 2, "panels": [
+      {"id": "p2", "width": 6, "shot": "medium", "visual_anchor": "char_a finds char_b",
+       "characters": [{"character_id": "char_a", "position": "right", "emotion": "relieved"},
+                      {"character_id": "char_b", "position": "left"}],
+       "dialogues": [{"speaker_id": "char_a", "kind": "speech", "text": "やっと見つけた！"}]},
+      {"id": "p3", "width": 4, "shot": "close-up", "visual_anchor": "char_b's face",
+       "characters": [{"character_id": "char_b", "emotion": "surprised"}]}
+    ]}
+  ]}]}]}
+}
+```
+
+- **上限**（すべて `GET /comic-options` の `script_limits`）: 1 ページ 5 段・8 コマ、1 段 3 コマ、1 ジョブ 48 コマ・12 章。
+  重みは 0 か 1〜100 で、段の中（幅）・ページの中（高さ）で最大が最小の 4 倍まで。セリフは 1 コマ 3 行、1 行 120 文字まで。
+- **語彙**（これも `GET /comic-options`）: `shot` は `close-up` / `medium` / `wide` / `bird's-eye`（または空）、
+  `prominence` は `primary` / `secondary` / `background`、`kind` は `speech` / `thought` / `shout` / `narration` / `sfx` / `lyric`。
+  `speaker_id` なしで書けるのは `narration`・`sfx`・`lyric` だけです。
+- コマ ID は呼び出し側のもの（一意、64 文字まで）で、`source_id` として返ります。コマ自体には通常の作品と同じく
+  `ch01-p01` … が振られます。コマに出るキャラクターと話者は登録済みで、`character_ids` を指定したならその中にいること。
+  それ以外はコマを名指しした 400 です。
+- 各コマは枠にいちばん近い比率（`slot_aspect_ratio`）で描くので、ページに置くときの切り落としはわずかです。
+  生成した作品も、章を書いた時点で同じように段組みが決まります。
+- 本文は `description`・`style_mode`・`image_model`・`page_composition`（後述）・`stop_after_script`・`source_text`
+  （`/panels` の `line_index` のためだけに記録する原稿）も受け付けます。
+- 取り込んだ後のセリフは、ほかの作品と同じく `PUT /jobs/{jobID}/script` で直します。
+
+**コードで組むページ（`page_composition: layout`）**
+
+go-comic-kit が描いたコマをページの枠に置き（中央を少しだけ切り落とす）、枠線を引き、セリフを自分で写植します。話者の側へしっぽを
+伸ばすフキダシ、思考の雲、叫びのギザギザ、ナレーションの箱、効果音、歌詞は下端の帯。日本語のページは縦書き、英語は横書きです。
+コマのプロンプトは、読み始めの角（日本語は右上、英語は左上）をフキダシのために落ち着かせておくようモデルに頼みます。ページの合成に
+AI を呼ばないので、台本を直すと合成済みのページは自動で写植し直され、`edit_prompt` でのページ編集は拒否します（台本かコマを
+直してください）。コマに収まらないセリフは、そのコマを名指ししてジョブを失敗させます。フォントは Noto Sans JP Bold
+（`assets/fonts/`、SIL Open Font License 1.1）です。
 
 **GCS レイアウト**
 
@@ -365,7 +420,7 @@ ap-story/
 ├── Dockerfile               # scratch イメージ（静的バイナリのみ）
 ├── cloudbuild.yaml          # ビルドして2サービスへデプロイ
 ├── cmd/backfill-status/     # 1 回限り: 移行前のジョブに Firestore の進行状況ドキュメントを作る（イメージには入らない）
-├── assets/                  # 埋め込み（prompts/outline・chapter の *.md、prompts/styles.json、templates/*.html、static/）
+├── assets/                  # 埋め込み（prompts/outline・chapter の *.md、prompts/styles.json、templates/*.html、static/、写植用の fonts/）
 └── internal/
     ├── config/              # 環境変数の読み込みとロール別検証
     ├── server/              # chi ルーター・グレースフルシャットダウン
@@ -383,3 +438,4 @@ ap-story/
 ## 📜 ライセンス (License)
 
 * このプロジェクトは [MIT License](https://opensource.org/licenses/MIT) の下で公開されています。
+* `assets/fonts/NotoSansJP-Bold.otf` は Noto Sans JP で、SIL Open Font License 1.1 に従います（`assets/fonts/OFL-NotoSansJP.txt`）。

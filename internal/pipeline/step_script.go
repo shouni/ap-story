@@ -54,6 +54,8 @@ func (OutlineStep) Execute(ctx context.Context, pc *Context) error {
 	// (the same reason the kit records StyleMode / ScriptMode).
 	manga.TextModel = pc.Task.TextModel
 	manga.ImageModel = pc.Task.ModelOverride
+	// How the pages are composed is the work's, decided here like the style (empty: the model).
+	manga.PageComposition = pc.Task.PageComposition
 	pc.Manga = manga
 	saveManuscript(ctx, pc)
 	return nil

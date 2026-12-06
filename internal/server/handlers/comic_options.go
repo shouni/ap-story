@@ -31,6 +31,23 @@ type comicOptionsResponse struct {
 	// what an omitted value means), and MaxKeyframeCuts the most cuts one job takes.
 	KeyframeAspectRatios []string `json:"keyframe_aspect_ratios"`
 	MaxKeyframeCuts      int      `json:"max_keyframe_cuts"`
+
+	// The vocabularies a compose_comic_script body (and a script edit) is checked against.
+	// Shots is what a panel's shot may be (or empty), Prominences a character's prominence
+	// (empty means primary), DialogueKinds a line's kind (empty reads as speech), and
+	// SpeakerlessDialogueKinds the kinds a line may have without a speaker_id.
+	Shots                    []string `json:"shots"`
+	Prominences              []string `json:"prominences"`
+	DialogueKinds            []string `json:"dialogue_kinds"`
+	SpeakerlessDialogueKinds []string `json:"speakerless_dialogue_kinds"`
+	// PageCompositions are the values of page_composition: "model" (the image model composes
+	// and letters each page) or "layout" (laid out and lettered in code, no AI call).
+	PageCompositions []string `json:"page_compositions"`
+	// PanelAspectRatios are the ratios a panel may be drawn at; a panel on a page with a
+	// recorded layout is drawn at the one nearest its slot (slot_aspect_ratio on /panels).
+	PanelAspectRatios []string `json:"panel_aspect_ratios"`
+	// ScriptLimits bound a compose_comic_script body: its page layouts and its size.
+	ScriptLimits domain.LayoutLimits `json:"script_limits"`
 }
 
 // comicModeOption describes one script mode or style mode.
@@ -66,6 +83,14 @@ func (h *Handler) ComicOptions(w http.ResponseWriter, r *http.Request) {
 		AspectRatios:         domain.ComicAspectRatios(),
 		KeyframeAspectRatios: domain.KeyframeAspectRatios(),
 		MaxKeyframeCuts:      domain.MaxKeyframeCuts,
+
+		Shots:                    domain.ScriptShots(),
+		Prominences:              domain.Prominences(),
+		DialogueKinds:            domain.DialogueKinds(),
+		SpeakerlessDialogueKinds: domain.SpeakerlessDialogueKinds(),
+		PageCompositions:         domain.PageCompositions(),
+		PanelAspectRatios:        domain.PanelAspectRatios(),
+		ScriptLimits:             domain.ScriptLayoutLimits(),
 	})
 }
 

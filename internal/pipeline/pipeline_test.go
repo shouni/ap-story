@@ -856,12 +856,13 @@ func TestRunnerComposeComicPassesModelAndStyleChoices(t *testing.T) {
 	r := newTestRunner(t, store, fullOps(outline, chapter, &fakeDesignSheet{}, panel, page))
 
 	task := &domain.Task{
-		Command:       domain.TaskCommandComposeComic,
-		JobID:         "job-models",
-		SourceText:    "元文章",
-		TextModel:     "gemini-selected",
-		ModelOverride: "image-selected",
-		StyleMode:     "watercolor",
+		Command:         domain.TaskCommandComposeComic,
+		JobID:           "job-models",
+		SourceText:      "元文章",
+		TextModel:       "gemini-selected",
+		ModelOverride:   "image-selected",
+		StyleMode:       "watercolor",
+		PageComposition: "layout",
 	}
 	if err := r.Run(context.Background(), task); err != nil {
 		t.Fatalf("Run failed: %v", err)
@@ -888,7 +889,7 @@ func TestRunnerComposeComicPassesModelAndStyleChoices(t *testing.T) {
 
 	// The choice is kept in the state too. A later render_comic or chapter remake inherits it from there.
 	saved := string(store.files["gs://test-bucket/comics/job-models/comic_state.json"])
-	for _, want := range []string{`"text_model": "gemini-selected"`, `"image_model": "image-selected"`, `"style_mode": "watercolor"`} {
+	for _, want := range []string{`"text_model": "gemini-selected"`, `"image_model": "image-selected"`, `"style_mode": "watercolor"`, `"page_composition": "layout"`} {
 		if !strings.Contains(saved, want) {
 			t.Errorf("saved state missing %s; got: %s", want, saved)
 		}

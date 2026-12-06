@@ -8,6 +8,7 @@ import (
 	"github.com/shouni/go-serve-kit/respond"
 
 	kitcomic "github.com/shouni/go-comic-kit/comic"
+	kitports "github.com/shouni/go-comic-kit/ports"
 
 	"github.com/shouni/ap-story/internal/domain"
 )
@@ -27,6 +28,8 @@ type panelsResponse struct {
 	Title       string `json:"title"`
 	Purpose     string `json:"purpose"`
 	AspectRatio string `json:"aspect_ratio"`
+	// PageComposition is "model" or "layout" (see jobDocument); empty for keyframes.
+	PageComposition string `json:"page_composition,omitempty"`
 	// Manuscript says whether line_index could be looked up at all: kept / none / unreadable.
 	Manuscript string      `json:"manuscript"`
 	Panels     []panelInfo `json:"panels"`
@@ -42,11 +45,14 @@ type panelInfo struct {
 	ImageURL string `json:"image_url"`
 	// AspectRatio is the ratio the image was requested at, or the work's ratio for an image
 	// recorded before the kit kept it (and for a panel not drawn yet).
-	AspectRatio string           `json:"aspect_ratio"`
-	ImageSize   string           `json:"image_size,omitempty"`
-	Shot        string           `json:"shot"`
-	Characters  []panelCharacter `json:"characters"`
-	Lyrics      []panelLyric     `json:"lyrics"`
+	AspectRatio string `json:"aspect_ratio"`
+	ImageSize   string `json:"image_size,omitempty"`
+	// SlotAspectRatio is the ratio the panel is drawn at because its page has a recorded
+	// layout: the accepted ratio nearest its slot. Empty when the page has none.
+	SlotAspectRatio string           `json:"slot_aspect_ratio,omitempty"`
+	Shot            string           `json:"shot"`
+	Characters      []panelCharacter `json:"characters"`
+	Lyrics          []panelLyric     `json:"lyrics"`
 }
 
 type panelCharacter struct {
@@ -96,12 +102,13 @@ func (h *Handler) panelsResponse(jobID string, state *kitcomic.MangaState, manus
 		purpose = kitcomic.PurposeComic
 	}
 	resp := panelsResponse{
-		JobID:       jobID,
-		Title:       state.Title,
-		Purpose:     purpose,
-		AspectRatio: state.AspectRatio,
-		Manuscript:  status,
-		Panels:      make([]panelInfo, 0, len(state.Panels)),
+		JobID:           jobID,
+		Title:           state.Title,
+		Purpose:         purpose,
+		AspectRatio:     state.AspectRatio,
+		PageComposition: pageComposition(state),
+		Manuscript:      status,
+		Panels:          make([]panelInfo, 0, len(state.Panels)),
 	}
 	for _, p := range state.Panels {
 		info := panelInfo{
@@ -112,6 +119,12 @@ func (h *Handler) panelsResponse(jobID string, state *kitcomic.MangaState, manus
 			Shot:        p.Shot,
 			Characters:  make([]panelCharacter, 0, len(p.Characters)),
 			Lyrics:      []panelLyric{},
+		}
+		if ratio, ok := kitports.SlotAspectRatio(state, p.ID, state.AspectRatio); ok {
+			info.SlotAspectRatio = ratio
+			if p.Generation == nil {
+				info.AspectRatio = ratio
+			}
 		}
 		if g := p.Generation; g != nil && g.ImageURL != "" {
 			info.ImageURI = g.ImageURL

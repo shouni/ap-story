@@ -61,10 +61,7 @@ func (r *ComicRepository) cleanupDesignJobState(ctx context.Context, jobID strin
 	if err != nil {
 		return err
 	}
-	designStatePath, err := asset.StatePath(designJobDir)
-	if err != nil {
-		return err
-	}
+	designStatePath := asset.StateLocation(designJobDir)
 	if exists, err := r.store.Exists(ctx, designStatePath); err == nil && exists {
 		if _, err := remoteio.DeletePrefix(ctx, r.store, designJobDir); err != nil {
 			return fmt.Errorf("failed to delete the state of standalone design-sheet job %q: %w", jobID, err)

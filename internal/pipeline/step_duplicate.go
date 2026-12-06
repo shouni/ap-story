@@ -50,11 +50,7 @@ func (DuplicateStateStep) Execute(ctx context.Context, pc *Context) error {
 	if err != nil {
 		return fmt.Errorf("duplicate: resolve source dir: %w", err)
 	}
-	statePath, err := asset.StatePath(sourceDir)
-	if err != nil {
-		return fmt.Errorf("duplicate: %w", err)
-	}
-	manga, err := store.Load(ctx, pc.Reader, statePath)
+	manga, err := store.Load(ctx, pc.Reader, asset.StateLocation(sourceDir))
 	if err != nil {
 		return fmt.Errorf("duplicate: load source %q: %w", pc.Task.SourceJobID, err)
 	}
@@ -73,6 +69,10 @@ func (DuplicateStateStep) Execute(ctx context.Context, pc *Context) error {
 	now := time.Now().UTC()
 	manga.ID = pc.Task.JobID
 	manga.Lang = pc.Task.Lang
+	// A copy may switch to pages laid out in code (or back); empty keeps the source's.
+	if pc.Task.PageComposition != "" {
+		manga.PageComposition = pc.Task.PageComposition
+	}
 	// Pages are the only artifacts that hold lettering. Dropping them leaves render_comic
 	// exactly the work that remains: skip every panel, compose every page.
 	manga.Pages = nil
@@ -92,10 +92,7 @@ func copyPanelImage(ctx context.Context, pc *Context, panel *comic.Panel) error 
 		return nil
 	}
 	src := panel.Generation.ImageURL
-	dst, err := asset.PanelImagePath(pc.OutputDir, panel.ID, path.Ext(src))
-	if err != nil {
-		return fmt.Errorf("duplicate: panel %q: %w", panel.ID, err)
-	}
+	dst := asset.PanelImageLocation(pc.OutputDir, panel.ID, path.Ext(src))
 	if err := pc.Copier.Copy(ctx, src, dst); err != nil {
 		return fmt.Errorf("duplicate: copy panel %q: %w", panel.ID, err)
 	}

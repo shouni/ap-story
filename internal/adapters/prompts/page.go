@@ -70,7 +70,12 @@ func (p PagePrompt) BuildPage(data *ports.PagePromptData) (string, string, strin
 	// Decide the layout once and write both the placement map and the per-panel instructions from it.
 	// Built separately, the same page would carry conflicting position instructions.
 	letters := letteringFor(data.Lang)
-	layout := planPageLayout(data.Panels)
+	var layout []panelPlacement
+	if data.Layout != nil {
+		layout = placementsFor(*data.Layout, data.Panels)
+	} else {
+		layout = planPageLayout(data.Panels)
+	}
 	if letters.leftToRight {
 		// The plan puts the lower-numbered panel of a tier on the right. Read left to right, it goes on the left.
 		mirrorColumns(layout)

@@ -67,7 +67,7 @@ func (r *ComicRepository) stateObjectPath(jobID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return asset.StatePath(outputDir)
+	return asset.StateLocation(outputDir), nil
 }
 
 func formatTime(t time.Time) string {

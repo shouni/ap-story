@@ -98,6 +98,26 @@ func (DefaultPlanner) Plan(task *domain.Task) ([]Step, error) {
 			AllPanelsStep{SkipGenerated: true},
 			SaveStateStep{},
 		}, nil
+	case domain.TaskCommandReletterPages:
+		return []Step{
+			LoadStateStep{},
+			ReletterPagesStep{},
+			SaveStateStep{},
+		}, nil
+	case domain.TaskCommandComposeComicScript:
+		// Import → panels → pages, saving at each break. The job ID is newly minted, so an
+		// existing state means a redelivery: the import is skipped and what was drawn is kept.
+		// stop_after_script ends after the import, so the script can be looked at in the detail
+		// page before an image is paid for.
+		steps := []Step{
+			LoadStateIfExistsStep{},
+			ImportScriptStep{},
+			SaveStateStep{},
+		}
+		if task.StopAfterScript {
+			return steps, nil
+		}
+		return append(steps, renderSteps(true)...), nil
 	default:
 		return nil, fmt.Errorf("no step plan for command %q", task.Command)
 	}

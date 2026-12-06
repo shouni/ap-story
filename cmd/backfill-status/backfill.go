@@ -179,10 +179,7 @@ func readLegacyStatus(ctx context.Context, st remoteio.Store, uri string) (*doma
 // loadState reads the comic_state.json in dir. Missing is nil; unreadable is an error, so a
 // transient failure never becomes a document built as if the work had no state.
 func loadState(ctx context.Context, st remoteio.Store, dir string) (*comic.MangaState, error) {
-	statePath, err := asset.StatePath(dir)
-	if err != nil {
-		return nil, err
-	}
+	statePath := asset.StateLocation(dir)
 	state, err := store.LoadIfExists(ctx, st, statePath)
 	if err != nil {
 		return nil, fmt.Errorf("load %s: %w", statePath, err)

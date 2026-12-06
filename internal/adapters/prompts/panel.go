@@ -58,6 +58,10 @@ Draw it following the scene direction, with these rules:
 
 	// panelEditInstruction is the shared prefix that instructs keeping the composition in edit mode.
 	panelEditInstruction = "Edit the attached manga panel image. Keep the composition, character poses, background, and art style unchanged. Apply ONLY this change: "
+
+	// keyframeEditInstruction replaces panelEditInstruction for a keyframe: the image is a
+	// full-bleed still for a video, and calling it a manga panel invites a border or gutters.
+	keyframeEditInstruction = "Edit the attached cinematic keyframe still. It fills the entire frame with no border; keep it full-bleed, and keep the composition, character poses, background, lighting, and art style unchanged. Do not add text, captions, signage or letters. Apply ONLY this change: "
 )
 
 // PanelPrompt is ap-story's panel-image prompt.
@@ -138,9 +142,51 @@ func (p PanelPrompt) BuildPanel(data *ports.PanelPromptData) (string, string, st
 		sb.WriteString("\nNo panel border, no text, no signage, no letters.")
 		return keyframeSystemPrompt, sb.String(), keyframeNegative(negative, styleSuffix), nil
 	}
+	if room := letteringRoom(data); room != "" {
+		sb.WriteString("\n")
+		sb.WriteString(room)
+	}
 	sb.WriteString("\nNo speech bubbles, no text.")
 
 	return panelSystemPrompt, sb.String(), negative, nil
+}
+
+// letteringRoom asks for space for the lettering on a panel whose page is laid out in code
+// (PageComposition "layout"), where balloons are drawn over the panel image itself: as many
+// as the panel has lines, starting in the corner where reading starts (top right on a
+// Japanese page, top left otherwise), and a strip along the bottom for sung lines, which are
+// lettered there as a band. On a model-composed page the image model places the lettering
+// around the art, so nothing is added and that prompt is unchanged.
+func letteringRoom(data *ports.PanelPromptData) string {
+	if data.PageComposition != comic.PageCompositionLayout {
+		return ""
+	}
+	framed, sung := 0, 0
+	for _, line := range data.Panel.Dialogues {
+		switch {
+		case strings.TrimSpace(line.Text) == "":
+		case line.Kind == comic.DialogueKindLyric:
+			sung++
+		default:
+			framed++
+		}
+	}
+	corner := "top-left"
+	if comic.ReadsRightToLeft(data.Lang) {
+		corner = "top-right"
+	}
+	var parts []string
+	if framed > 0 {
+		noun := "speech balloon or caption"
+		if framed > 1 {
+			noun = "speech balloons or captions"
+		}
+		parts = append(parts, fmt.Sprintf("Lettering is added over this image afterwards: keep the %s area calm and uncluttered (plain sky, wall or background) with room for %d %s, and keep faces and hands out of it.", corner, framed, noun))
+	}
+	if sung > 0 {
+		parts = append(parts, "Keep the bottom strip of the image free of faces and important detail; a caption band goes there.")
+	}
+	return strings.Join(parts, " ")
 }
 
 // BuildPanelEdit builds the edit instruction for an existing panel image.
@@ -149,6 +195,25 @@ func (p PanelPrompt) BuildPanel(data *ports.PanelPromptData) (string, string, st
 // An edit inherits the existing image's art style, so the preset's negative is not added.
 func (PanelPrompt) BuildPanelEdit(editPrompt string) (string, string, string, error) {
 	return panelSystemPrompt, panelEditInstruction + editPrompt, panelNegativePrompt, nil
+}
+
+var _ ports.PanelEditPrompter = PanelPrompt{}
+
+// BuildPanelEditFor builds an edit with what the kit knows of the work (ports.PanelEditPrompter).
+// A keyframe is edited as the full-bleed still it is, with its own system prompt and the
+// keyframe negative; a comic panel gets exactly BuildPanelEdit's prompt.
+func (p PanelPrompt) BuildPanelEditFor(data *ports.PanelEditPromptData) (string, string, string, error) {
+	if data == nil {
+		return "", "", "", fmt.Errorf("panel edit prompt data is required")
+	}
+	if data.Purpose != comic.PurposeKeyframes {
+		return p.BuildPanelEdit(data.EditPrompt)
+	}
+	styleSuffix, _, err := resolveStyle(p.Styles, data.StyleMode, panelNegativePrompt, imageSuffix)
+	if err != nil {
+		return "", "", "", err
+	}
+	return keyframeSystemPrompt, keyframeEditInstruction + data.EditPrompt, keyframeNegative(panelNegativePrompt, styleSuffix), nil
 }
 
 // subjectLine builds the [Subject N] description for one character.
