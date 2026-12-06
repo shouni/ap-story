@@ -23,8 +23,8 @@ const MaxScriptPanels = 48
 // maxScriptPanelIDRunes bounds a caller's panel ID, as for a keyframe cut.
 const maxScriptPanelIDRunes = 64
 
-// maxScriptChapters bounds the chapters of one script.
-const maxScriptChapters = 12
+// MaxScriptChapters bounds the chapters of one script.
+const MaxScriptChapters = 12
 
 // ComicScript is a whole comic script written by the caller (compose_comic_script):
 // chapters, pages, tiers and panels, with the layout of every page. It is imported as written
@@ -133,8 +133,8 @@ func validateComicScript(s *ComicScript) error {
 	if s == nil || len(s.Chapters) == 0 {
 		return fmt.Errorf("script.chapters is required for command %q", TaskCommandComposeComicScript)
 	}
-	if len(s.Chapters) > maxScriptChapters {
-		return fmt.Errorf("script has %d chapters; one job takes at most %d", len(s.Chapters), maxScriptChapters)
+	if len(s.Chapters) > MaxScriptChapters {
+		return fmt.Errorf("script has %d chapters; one job takes at most %d", len(s.Chapters), MaxScriptChapters)
 	}
 	if n := s.PanelCount(); n > MaxScriptPanels {
 		return fmt.Errorf("script has %d panels; one job takes at most %d (split the work into several jobs)", n, MaxScriptPanels)

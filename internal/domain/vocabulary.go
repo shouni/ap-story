@@ -43,6 +43,7 @@ type LayoutLimits struct {
 	MinWeight      float64 `json:"min_weight"`
 	MaxWeight      float64 `json:"max_weight"`
 	MaxWeightRatio float64 `json:"max_weight_ratio"`
+	MaxChapters    int     `json:"max_chapters"`
 	MaxPanels      int     `json:"max_panels"`
 	MaxDialogues   int     `json:"max_dialogues_per_panel"`
 	MaxDialogue    int     `json:"max_dialogue_runes"`
@@ -58,6 +59,7 @@ func ScriptLayoutLimits() LayoutLimits {
 		MinWeight:      kitcomic.MinLayoutWeight,
 		MaxWeight:      kitcomic.MaxLayoutWeight,
 		MaxWeightRatio: kitcomic.MaxLayoutWeightRatio,
+		MaxChapters:    MaxScriptChapters,
 		MaxPanels:      MaxScriptPanels,
 		MaxDialogues:   MaxDialoguesPerPanel,
 		MaxDialogue:    MaxDialogueRunes,

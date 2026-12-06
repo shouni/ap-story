@@ -25,7 +25,7 @@ func TestComicOptionsListWhatTheValidatorsAccept(t *testing.T) {
 	limits := opts.ScriptLimits
 	if len(opts.Shots) == 0 || len(opts.Prominences) == 0 || len(opts.DialogueKinds) == 0 ||
 		len(opts.SpeakerlessDialogueKinds) == 0 || len(opts.PageCompositions) != 2 || len(opts.PanelAspectRatios) == 0 ||
-		limits.MaxTiers == 0 || limits.MaxPanels == 0 {
+		limits.MaxTiers == 0 || limits.MaxPanels == 0 || limits.MaxChapters == 0 {
 		t.Fatalf("options lack the script vocabularies or limits: %+v", opts)
 	}
 
