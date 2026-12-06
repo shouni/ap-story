@@ -266,7 +266,7 @@ func (t Task) TaskName() string {
 // repeatable reports whether a command is expected to be resubmitted to the same target any number of times.
 //
 // Only compose_comic is not. It mints a new job ID on every enqueue
-// (handlers.EnqueueComic), so its name already changes per enqueue, and a deterministic
+// (handlers.newComposeTask), so its name already changes per enqueue, and a deterministic
 // name could only deduplicate a resend of the same request. Conversely, any command added
 // from now on belongs on this side by default: a duplicate is safer than a lost submission.
 func (t Task) repeatable() bool {

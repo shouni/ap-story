@@ -80,7 +80,7 @@ type historyPendingData struct {
 
 // buildDetailData converts a MangaState into the detail page's display data.
 // GCS image URLs (gs://) are converted into the paths of the existing image endpoint that 302-redirects
-// to a signed URL (/api/comics/{jobID}/images/*).
+// to a signed URL (/jobs/{jobID}/images/*).
 func (h *Handler) buildDetailData(jobID string, state *kitcomic.MangaState) historyDetailData {
 	data := historyDetailData{
 		JobID:       jobID,

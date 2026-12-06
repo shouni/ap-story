@@ -6,7 +6,7 @@ import (
 
 // characterSummaryResponse is one character in the response of GET /characters.
 // Image URLs are returned as gs:// URIs, as in the state (converting to signed URLs is
-// the job of the /api/characters/reference/* redirect endpoint).
+// the job of the /characters/reference/* redirect endpoint).
 type characterSummaryResponse struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
