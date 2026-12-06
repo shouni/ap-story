@@ -91,7 +91,7 @@ PIPELINE_TIMEOUT  <  TASK_DISPATCH_DEADLINE  <=  Cloud Run の timeout
 | `CHARACTERS_RELOAD_INTERVAL` | `CHARACTERS_JSON_PATH` を読み直す間隔 (Default: `5m`)。`0` で読み直しません（反映は再起動から）。負数は起動時エラー。読み直しで読めない・壊れているときは、最後に読めた定義を使い続けて警告をログに出します。web と worker は別々に読み直すため、最大でこの間隔だけ食い違うことがあります。 |
 | `IMAGE_ASPECT_RATIO` | コマ・ページ・デザインシート共通の比率（`1:1` / `3:4` / `9:16` / `16:9`）。未設定なら `3:4`。漫画が自分の `aspect_ratio` を指定した場合はそちらを使い、作品に記録します。 |
 | `PANEL_IMAGE_SIZE` / `PAGE_IMAGE_SIZE` | 生成画像の解像度（`1K` / `2K`）。未設定ならコマ `1K`、ページ・シート `2K`。 |
-| `MAX_CHAPTERS` / `MAX_PANELS_PER_CHAPTER` / `MAX_PANELS_PER_PAGE` | 章数・章あたりのコマ数・ページあたりのコマ数の上限。未設定なら go-comic-kit の既定。front matter で `max_chapters` / `max_panels` を宣言した台本モードは、前の 2 つに自分の値を使います。 |
+| `MAX_CHAPTERS` / `MAX_PANELS_PER_CHAPTER` / `MAX_PANELS_PER_PAGE` | 章数・章あたりのコマ数・ページあたりのコマ数の上限。未設定なら go-comic-kit の既定。front matter で `max_chapters` / `max_panels` / `max_panels_per_page` を宣言した台本モードは、自分の値を使います（`song_story` は 8 コマまでの 1 ページなので、後ろの 2 つに 8 を宣言しています）。 |
 | `MAX_CONCURRENCY` | 一括生成の並列数（既定 `1` = 逐次）。 |
 | `RATE_INTERVAL` | AI 呼び出しの発射間隔の下限 (Default: `10s`、`0` で無制限)。**スループット上限は `MAX_CONCURRENCY` ではなく 1/`RATE_INTERVAL` で決まります。** `compose_comic` は既定値で最大 84 回の AI 呼び出しになり、`10s` でも下限 14 分なので、上げるときは上の 3 段に収まるかを先に確認してください。 |
 | `REQUEST_TIMEOUT` | 外部 AI 呼び出し1回あたりの上限 (Default: `5m`)。画像生成1枚に数十秒かかるため、`2m` を下回ると起動時に警告が出ます。 |
@@ -135,7 +135,7 @@ SA と IAM の定義はインフラ側の Terraform にあります。
 | `GET` | `/` | Home 画面（直近の作品を数件表示） |
 | `GET` | `/compose` | 台本生成フォーム。台本モード・画風モード・テキストモデル・セリフの言語・画像の比率・登場キャラクターを選びます。**画像モデルは作品詳細で選びます** |
 | `GET` | `/compose/design-sheet` | デザインシート単体生成フォーム。`?character_id=` で事前選択できます |
-| `GET` | `/comic-options` | 生成ジョブに指定できる台本モード・画風モード（用途の説明付き）とモデル一覧（先頭が既定）、`langs` と `aspect_ratios`、`compose_keyframes` 用の `keyframe_aspect_ratios` と `max_keyframe_cuts`、`compose_comic_script` と台本編集用の語彙 `shots`・`prominences`・`dialogue_kinds`・`speakerless_dialogue_kinds`・`page_compositions`・`panel_aspect_ratios` と上限 `script_limits`（`max_tiers`・`max_tier_panels`・`max_page_panels`・`min_weight`・`max_weight`・`max_weight_ratio`・`max_panels`・`max_dialogues_per_panel`・`max_dialogue_runes`）。台本モードが形式を宣言していれば、その形式（`cast`・`max_chapters`・`max_panels`）も返します。投入時の許可リストそのもので、フォームの `<select>` と同じ内容 |
+| `GET` | `/comic-options` | 生成ジョブに指定できる台本モード・画風モード（用途の説明付き）とモデル一覧（先頭が既定）、`langs` と `aspect_ratios`、`compose_keyframes` 用の `keyframe_aspect_ratios` と `max_keyframe_cuts`、`compose_comic_script` と台本編集用の語彙 `shots`・`prominences`・`dialogue_kinds`・`speakerless_dialogue_kinds`・`page_compositions`・`panel_aspect_ratios` と上限 `script_limits`（`max_tiers`・`max_tier_panels`・`max_page_panels`・`min_weight`・`max_weight`・`max_weight_ratio`・`max_panels`・`max_dialogues_per_panel`・`max_dialogue_runes`）。台本モードが形式を宣言していれば、その形式（`cast`・`max_chapters`・`max_panels`・`max_panels_per_page`）も返します。投入時の許可リストそのもので、フォームの `<select>` と同じ内容 |
 | `POST` | `/jobs` | ジョブを投入。本文がフォームなら画面、JSON なら機械です。`command` は `compose_comic`（省略時）か `generate_design_sheet`、または JSON のみの `compose_keyframes`（カット表）か `compose_comic_script`（台本一式。後述の「自分で書いた台本」）。ジョブ ID はサーバーが採番します。JSON 本文の上限は 512 KiB。受付は `202` と `Location: /jobs/{jobID}` |
 | `GET` | `/jobs` | 作品（デザインシート単体生成を除くジョブ）を投入の新しい順に。`?page=`（1 ページ 20 件）。Firestore のクエリ 1 本と件数集計 1 本で、`comic_state.json` は読みません。`queued` / `running` / `failed` の作品も `state` 付きで並び、題名が未定のものはジョブ ID を出します。ブラウザには一覧画面、`Accept: application/json` には `items` とページ情報。`?kind=keyframes` ならキーフレーム（`compose_keyframes`）の一覧で、それ以外の `kind` は 400 |
 | `GET` | `/jobs/{jobID}` | ジョブ 1 件。投入から削除まで同じ URL です。ブラウザには詳細画面（コマ・ページの生成ボタン、台本タブ、個別の再生成）。JSON には進行状況と、state が読めれば `comic` に `comic_state.json` の内容、さらに `page_composition`（`model` / `layout`）と `slot_aspect_ratios`（コマ ID → ページに段組みが記録されているために、そのコマを描く比率）。デザインシートのジョブは進行状況だけです |
@@ -205,7 +205,7 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
 | `job_id` | ジョブの識別子。`POST /jobs` ではサーバーが採番し、`regenerate` では URL のものを使います。成果物の置き場もこれで決まります。 |
 | `source_url` / `source_text` | `compose_comic` の原稿。どちらか 1 つ。 |
 | `script_mode` / `style_mode` | 台本モード（`assets/prompts/outline`・`chapter` の `.md`、ファイル名がモード名）と画風モード（`assets/prompts/styles.json`）。一覧は `GET /comic-options`。 |
-| `lang` | `compose_comic` と `duplicate_comic` で、セリフを書いて文字を入れる言語。`ja`（縦書き・右から左。既定）か `en`（横書き・左から右）。作品に記録されます。 |
+| `lang` | `compose_comic` と `duplicate_comic` で、セリフを書いて文字を入れる言語。`ja`（右から左。既定。`model` のページはモデルが縦書きで、`layout` のページは横書きで写植します）か `en`（横書き・左から右）。作品に記録されます。 |
 | `aspect_ratio`（漫画） | `compose_comic` の作品のコマとページの比率。`3:4` / `9:16` / `1:1`。空なら `IMAGE_ASPECT_RATIO`。作品に記録され、あとのジョブも同じ比率で描きます。 |
 | `character_ids`（漫画） | `compose_comic` の作品の登場キャラクター。台本に出してよいのはこのキャラクターだけです。空なら台本モードの `cast`、モードが宣言していなければ全員。 |
 | `source_job_id` | `duplicate_comic` が複製する元の作品。 |
@@ -289,8 +289,9 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
 **コードで組むページ（`page_composition: layout`）**
 
 go-comic-kit が描いたコマをページの枠に置き（中央を少しだけ切り落とす）、枠線を引き、セリフを自分で写植します。話者の側へしっぽを
-伸ばすフキダシ、思考の雲、叫びのギザギザ、ナレーションの箱、効果音、歌詞は下端の帯。日本語のページは縦書き、英語は横書きです。
-コマのプロンプトは、読み始めの角（日本語は右上、英語は左上）をフキダシのために落ち着かせておくようモデルに頼みます。ページの合成に
+伸ばすフキダシ、思考の雲、叫びのギザギザ、ナレーションの箱、効果音、歌詞は下中央の小さな字幕（半透明の暗い帯に白文字）。いまは日本語のページも横書きで、縦書きは今後の予定です。
+コマのプロンプトは構図の言葉だけで、読み始めの角（日本語は右上、英語は左上）に開けた背景を、歌詞のために下中央を
+すっきりさせるようモデルに頼み、絵はコマの端まで描かせます（「下端を空けて」と頼んだら、モデルは白い帯をコマに描き込みました）。ページの合成に
 AI を呼ばないので、台本を直すと合成済みのページは自動で写植し直され、`edit_prompt` でのページ編集は拒否します（台本かコマを
 直してください）。コマに収まらないセリフは、そのコマを名指ししてジョブを失敗させます。フォントは Noto Sans JP Bold
 （`assets/fonts/`、SIL Open Font License 1.1）です。

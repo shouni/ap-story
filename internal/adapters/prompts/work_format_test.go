@@ -251,10 +251,12 @@ func TestScriptModesDeclareTheirFormat(t *testing.T) {
 	if got, want := p.ModeInfo("").Cast, []string{"zundamon", "metan", "tsumugi"}; !slices.Equal(got, want) {
 		t.Errorf("default cast = %v, want %v", got, want)
 	}
+	// One page of four to eight panels: the page limit must be the panel limit, or a deployment
+	// whose pages hold six breaks a long song onto two pages.
 	song := p.ModeInfo("song_story")
-	if song.MaxChapters != 1 || song.MaxPanels < 4 || song.MaxPanels > comic.DefaultMaxPanelsPerPage {
-		t.Errorf("song_story format = %d chapter(s), %d panels; want one chapter that fits one page (4-%d panels)",
-			song.MaxChapters, song.MaxPanels, comic.DefaultMaxPanelsPerPage)
+	if song.MaxChapters != 1 || song.MaxPanels < 6 || song.MaxPanels > comic.MaxLayoutPanels || song.MaxPanelsPerPage != song.MaxPanels {
+		t.Errorf("song_story format = %d chapter(s), %d panels, %d per page; want one chapter on one page (up to %d panels)",
+			song.MaxChapters, song.MaxPanels, song.MaxPanelsPerPage, comic.MaxLayoutPanels)
 	}
 	// It names no cast and no work: who appears is the job's choice, and the story is the manuscript's.
 	if len(song.Cast) != 0 {
@@ -315,7 +317,7 @@ func TestSongStoryPromptKeepsTheLyricsAndNamesNoWork(t *testing.T) {
 		t.Fatalf("NewScriptPrompts() error = %v", err)
 	}
 	chapter, err := p.BuildChapterScript("song_story", &ports.ChapterPromptData{
-		Chapter: comic.Chapter{ID: "ch01", SourceExcerpt: "夜明けまで歌うよ"}, CharacterRoster: "- id: singer", MaxPanels: 6,
+		Chapter: comic.Chapter{ID: "ch01", SourceExcerpt: "夜明けまで歌うよ"}, CharacterRoster: "- id: singer", MaxPanels: 8,
 	})
 	if err != nil {
 		t.Fatalf("BuildChapterScript() error = %v", err)
@@ -328,7 +330,8 @@ func TestSongStoryPromptKeepsTheLyricsAndNamesNoWork(t *testing.T) {
 	for _, want := range []string{
 		`kind: "lyric"`,       // the kind the page prompt letters without a balloon
 		"原文のまま一字も変えずに",        // a quoted lyric is never reworded
-		"4〜6 コマで1ページ",         // the limit reaches the wording
+		"4〜8 コマで1ページ",         // the limit reaches the wording
+		"ふつうは6コマ",             // six is the usual case, chosen by the song's beats
 		"`narration` は使わないこと", // the story is told by the art
 	} {
 		if !strings.Contains(chapter, want) {
@@ -342,6 +345,18 @@ func TestSongStoryPromptKeepsTheLyricsAndNamesNoWork(t *testing.T) {
 			if strings.Contains(text, name) {
 				t.Errorf("the song_story prompt names a character (%s)", name)
 			}
+		}
+	}
+}
+
+func TestModeInfoRefusesAPageLimitNoLayoutHolds(t *testing.T) {
+	t.Parallel()
+	if _, err := parseModeInfo("m", "max_panels: 8\nmax_panels_per_page: 8"); err != nil {
+		t.Errorf("max_panels_per_page 8: %v", err)
+	}
+	for _, front := range []string{"max_panels_per_page: 9", "max_panels_per_page: -1"} {
+		if _, err := parseModeInfo("m", front); err == nil {
+			t.Errorf("%q was accepted", front)
 		}
 	}
 }

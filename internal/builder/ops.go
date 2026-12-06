@@ -27,7 +27,7 @@ type scriptFormats struct {
 
 func (f scriptFormats) ScriptFormat(mode string) pipeline.ScriptFormat {
 	info := f.prompts.ModeInfo(mode)
-	return pipeline.ScriptFormat{Cast: info.Cast, MaxChapters: info.MaxChapters, MaxPanels: info.MaxPanels}
+	return pipeline.ScriptFormat{Cast: info.Cast, MaxChapters: info.MaxChapters, MaxPanels: info.MaxPanels, MaxPanelsPerPage: info.MaxPanelsPerPage}
 }
 
 // buildOperations assembles every go-comic-kit operation (chapters, chapter script, design sheet,

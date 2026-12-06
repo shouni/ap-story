@@ -3,7 +3,8 @@ direction: "歌詞の場面を描く物語漫画。1曲を1ページで"
 use_when: "楽曲の歌詞と設定メモから、その曲の物語を短い漫画にしたいとき"
 avoids: "曲の解説や宣伝の会話。歌詞と設定メモに無い出来事の創作"
 max_chapters: 1
-max_panels: 6
+max_panels: 8
+max_panels_per_page: 8
 ---
 ### 役割
 
