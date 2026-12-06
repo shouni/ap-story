@@ -104,6 +104,7 @@ func setupRoutes(r chi.Router, h *builder.AppHandlers) {
 				r.Get("/{jobID}", h.Web.Job)
 				r.Delete("/{jobID}", h.Web.JobDelete)
 				r.Get("/{jobID}/script", h.Web.JobScript)
+				r.Get("/{jobID}/panels", h.Web.JobPanels)
 				r.Put("/{jobID}/script", h.Web.JobScriptUpdate)
 				r.Post("/{jobID}/regenerate", h.Web.JobRegenerate)
 				r.Post("/{jobID}/duplicate", h.Web.JobDuplicate)

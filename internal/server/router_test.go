@@ -267,6 +267,30 @@ func TestNewRouterRegistersTheScriptRoutes(t *testing.T) {
 	}
 }
 
+// GET /jobs/{jobID}/panels is for machines only, so no screen would show it missing.
+func TestNewRouterRegistersThePanelsRoute(t *testing.T) {
+	t.Parallel()
+
+	router := NewRouter(&builder.AppHandlers{
+		Auth: testAuthHandler(t),
+		Web:  &handlers.Handler{},
+	}, "")
+	routes, ok := router.(chi.Routes)
+	if !ok {
+		t.Fatalf("router is not a chi.Routes: %T", router)
+	}
+	found := false
+	if err := chi.Walk(routes, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		found = found || (method == http.MethodGet && route == "/jobs/{jobID}/panels")
+		return nil
+	}); err != nil {
+		t.Fatalf("chi.Walk failed: %v", err)
+	}
+	if !found {
+		t.Error("GET /jobs/{jobID}/panels is not registered")
+	}
+}
+
 // The CSP is on every response, and script-src has not been loosened.
 func TestResponsesCarryContentSecurityPolicy(t *testing.T) {
 	t.Parallel()

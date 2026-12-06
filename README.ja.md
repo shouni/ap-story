@@ -141,6 +141,7 @@ SA と IAM の定義はインフラ側の Terraform にあります。
 | `GET` | `/jobs/{jobID}` | ジョブ 1 件。投入から削除まで同じ URL です。ブラウザには詳細画面（コマ・ページの生成ボタン、台本タブ、個別の再生成）。JSON には進行状況と、state が読めれば `comic` に `comic_state.json` の内容。デザインシートのジョブは進行状況だけです |
 | `DELETE` | `/jobs/{jobID}` | 成果物とジョブの進行状況ドキュメントをまとめて削除（`204`）。画面の削除ボタンも fetch で DELETE を送ります |
 | `GET` | `/jobs/{jobID}/script` | 台本のうち編集できる部分（章の見出しと各コマのセリフ）だけを返します。生成記録やプロンプトは含みません |
+| `GET` | `/jobs/{jobID}/panels` | 機械（動画パイプライン）向けの JSON 専用。全コマを台本順に返します — `panel_id`、`source_id`（キーフレームのカット ID）、`chapter_id`、`image_uri`（`gs://`）と `image_url`（`/jobs/{jobID}/images/...`、署名付き URL へのリダイレクト。未描画なら両方空）、`aspect_ratio`（生成時の指定、なければ作品の比率）、`image_size`、`shot`、`characters`（`character_id`・`prominence`）、`lyrics` — 歌詞（`kind: "lyric"`）ごとの `{"text", "line_index"}`。`line_index` は前後の空白を除いて同じ文面の原稿の行番号（0 始まり）で、なければ `null`。最上位は `job_id`・`title`・`purpose`（`comic` / `keyframes`）・`aspect_ratio`・`manuscript`（`kept`、`none`＝URL 指定・キーフレーム・以前の作品で全て `null`、`unreadable`） |
 | `PUT` | `/jobs/{jobID}/script` | 台本の保存。差し替えられるのはセリフの文面・話者・種別だけで、**コマの追加・削除・並べ替えは拒否します。** 合成し直すべきページを `affected_pages` で返します。ジョブが `queued` / `running` の間は `409` |
 | `POST` | `/jobs/{jobID}/regenerate` | 再生成ジョブの投入（`compose_comic` 以外の `command` とパラメータ）。`job_id` は URL のものを使い、本文の値は無視します。`202` と `Location` |
 | `POST` | `/jobs/{jobID}/duplicate` | 作品を別の言語用の新しいジョブに複製します（JSON `{"lang": "en"}`）。台本とコマ画像を写し、ページは写しません。作品が無ければ `404`、`queued` / `running` の間は `409`。`202` と複製先の `Location` |
@@ -245,6 +246,7 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
 gs://{STORY_BUCKET}/
 ├── comics/{jobID}/                    # 作品ジョブごとのプレフィックス
 │   ├── comic_state.json               # MangaState（詳細はこれを読む）
+│   ├── source.txt                     # 直接渡した原稿（source_text）。/panels の line_index 用
 │   └── images/
 │       ├── panel_{panelID}.png        # コマ画像（コマ ID に紐づく安定パス・上書き）
 │       └── comic_page_{N}.png         # ページ画像

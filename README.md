@@ -141,6 +141,7 @@ and they are registered regardless of role.
 | `GET` | `/jobs/{jobID}` | One job, at the same URL from enqueue to delete. Browsers get the detail page (panel and page generation buttons, the script tab, individual regeneration). JSON gets the progress and, when the state can be read, the contents of `comic_state.json` under `comic`. Design-sheet jobs get the progress only |
 | `DELETE` | `/jobs/{jobID}` | Delete all artifacts and the job's progress document together (`204`). The screen's delete button also sends DELETE via fetch |
 | `GET` | `/jobs/{jobID}/script` | Returns only the editable part of the script (chapter headings and each panel's dialogue). No generation records or prompts |
+| `GET` | `/jobs/{jobID}/panels` | JSON only, for machines (a video pipeline): every panel in script order — `panel_id`, `source_id` (the cut ID of a keyframe), `chapter_id`, `image_uri` (`gs://`) and `image_url` (`/jobs/{jobID}/images/...`, a redirect to a signed URL; both empty until drawn), `aspect_ratio` (as requested, else the work's), `image_size`, `shot`, `characters` (`character_id`, `prominence`) and `lyrics` — each sung line (`kind: "lyric"`) as `{"text", "line_index"}`, where `line_index` is the zero-based line of the manuscript with the same text after trimming, or `null`. The top level has `job_id`, `title`, `purpose` (`comic` / `keyframes`), `aspect_ratio` and `manuscript`: `kept`, `none` (a URL source, a keyframe set or an older work: every index is `null`) or `unreadable` |
 | `PUT` | `/jobs/{jobID}/script` | Save the script. Only the dialogue's text, speaker and kind can be replaced; **adding, removing or reordering panels is rejected.** The pages to recompose are returned in `affected_pages`. `409` while the job is `queued` / `running` |
 | `POST` | `/jobs/{jobID}/regenerate` | Enqueue a regeneration job (a `command` other than `compose_comic`, and its parameters). The URL's `job_id` is used and the body's value is ignored. `202` and `Location` |
 | `POST` | `/jobs/{jobID}/duplicate` | Copy a work into a new job for another language (JSON `{"lang": "en"}`). The script and the panel images are copied; the pages are not. `404` when the work does not exist, `409` while it is `queued` / `running`. `202` and `Location` of the copy |
@@ -245,6 +246,7 @@ all use the recorded choices, so one work never switches to a different model or
 gs://{STORY_BUCKET}/
 ├── comics/{jobID}/                    # prefix per comic job
 │   ├── comic_state.json               # MangaState (the detail page reads this)
+│   ├── source.txt                     # the inline manuscript (source_text), for /panels' line_index
 │   └── images/
 │       ├── panel_{panelID}.png        # panel image (stable path tied to the panel ID, overwritten)
 │       └── comic_page_{N}.png         # page image

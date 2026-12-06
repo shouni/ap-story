@@ -47,6 +47,9 @@ type ComicRepository interface {
 	// show an excerpt and no pager.
 	LatestHistory(ctx context.Context, limit int) ([]ComicHistory, error)
 	GetState(ctx context.Context, jobID string) (*kitcomic.MangaState, error)
+	// GetManuscript returns the manuscript the work was written from, or "" when none was kept
+	// (a URL source, a keyframe set, a work made before manuscripts were kept).
+	GetManuscript(ctx context.Context, jobID string) (string, error)
 	// SaveState writes the whole state back. It is the entry for touching up the script; the
 	// generation pipeline (worker) uses go-comic-kit's store directly and does not go through here.
 	SaveState(ctx context.Context, jobID string, state *kitcomic.MangaState) error

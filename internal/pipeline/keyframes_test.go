@@ -155,3 +155,18 @@ func TestRunnerRenderComicOnKeyframesSkipsPages(t *testing.T) {
 		t.Errorf("panels = %v, pages = %v, want one panel and no page", panel.calledPanels, page.calledPages)
 	}
 }
+
+// The manuscript is kept beside the state, so panel lyrics can be mapped back to its lines.
+func TestRunnerComposeComicKeepsTheManuscript(t *testing.T) {
+	t.Parallel()
+
+	store := newMemStore()
+	r := newTestRunner(t, store, completeOps())
+	task := &domain.Task{Command: domain.TaskCommandComposeComic, JobID: "job-ms", SourceText: "line one\nline two", StopAfterScript: true}
+	if err := r.Run(context.Background(), task); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := string(store.files["gs://test-bucket/comics/job-ms/source.txt"]); got != "line one\nline two" {
+		t.Errorf("source.txt = %q, want the manuscript", got)
+	}
+}

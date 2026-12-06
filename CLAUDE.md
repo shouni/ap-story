@@ -76,6 +76,14 @@ A caller (a downstream video pipeline) that already has its cut list asks for on
 - **Commands that need a script or pages are refused at the web edge** (`commandFitsTheWork`: `regenerate_page`, `regenerate_chapter_script`; `duplicate_comic` from a keyframe source): the kit refuses them too, but only after a queued job, a failed record and a notice.
 - **A separate listing** (`kind: "keyframes"`, `GET /jobs?kind=keyframes`): the rows mean stills for a video, not pages to read. The same composite index serves it.
 
+### Panels for a video pipeline (`GET /jobs/{jobID}/panels`)
+
+JSON only: every panel with its image (`gs://` and the redirect path), ratio, shot, cast and sung lines, so a video tool can place panels or keyframes on a song's timeline without parsing `comic_state.json`. Its rules:
+
+- **`line_index` is an exact match after trimming, never a fuzzy one** (`domain.LyricLineIndices`): the caller looks the line's timing up by it, and a near match would time the wrong line. The search runs on from the previous match first, then from the top, so a refrain written once in the manuscript still maps.
+- **The manuscript is a record kept by `OutlineStep`** (`comics/{jobID}/source.txt`, best-effort, inline `source_text` only — re-reading a URL could return something else). Nothing in the pipeline reads it back. Missing (URL sources, keyframes, older works) gives `manuscript: "none"`; an unreadable one gives `"unreadable"` with the panels still returned. `duplicate_comic` copies it; a translated copy's lyrics then simply match nothing.
+- **`aspect_ratio` prefers `GenerationRecord.AspectRatio`** (go-comic-kit ≥ v1.13.0) over the state's, which a later job could have changed.
+
 `compose_comic` with `stop_after_script` ends after the script so the result can be reviewed before paying for an image per panel; `render_comic` then fills in the panels and pages that are missing. **The browser form always sets it** — `createComicForm` hardcodes `true` and the checkbox is gone, because at submit time the outline has not run and nobody knows whether this is 15 panels or 41. Authorising a cost you cannot see is the wrong default when one mis-click is the whole work; the detail page asks for the same authorisation with the panel count on screen. The JSON API still honours the flag, since an automated caller submits knowing it cannot see the count either way. Because it skips what already exists, the same command also serves as the resume path, and the detail page offers it under one button whose wording follows which case applies.
 
 `render_comic` also takes `stop_after_panels`, which ends the plan after `AllPanelsStep`. Pages are a composite of panels, so the same "look before you pay" gate that guards the script→panel step now guards panel→page: a page built from panels you have not looked at is a 2K generation you may pay for twice. There is no pages-only command — with the panels already recorded, running `render_comic` again skips every one of them and composes the pages. The detail page shows one button at a time (`pendingImages` per chapter and for the work), so the order is not something the operator has to remember.
@@ -120,6 +128,7 @@ State saves are "always overwrite, always latest" and go-comic-kit's store has n
 gs://{STORY_BUCKET}/
 ├── comics/{jobID}/                    # per-work-job prefix
 │   ├── comic_state.json               # MangaState — single source of truth for a job
+│   ├── source.txt                     # inline manuscript, a record for /panels (never read by the pipeline)
 │   ├── status.json                    # legacy only: job status before the move to Firestore; nothing reads it
 │   └── images/
 │       ├── panel_{panelID}.png
