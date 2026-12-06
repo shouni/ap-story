@@ -278,6 +278,25 @@ func TestValidateEssentialConfigAllowsEmptyCharactersJSONPath(t *testing.T) {
 	require.NoError(t, cfg.ValidateEssentialConfig())
 }
 
+func TestCharactersReloadInterval(t *testing.T) {
+	essentialConfigEnv(t)
+	cfg, err := LoadConfig()
+	require.NoError(t, err)
+	require.NoError(t, cfg.ValidateEssentialConfig(), "unset must not fail startup")
+	require.Equal(t, 5*time.Minute, cfg.Storage.CharactersReloadInterval)
+
+	t.Setenv("CHARACTERS_RELOAD_INTERVAL", "0")
+	cfg, err = LoadConfig()
+	require.NoError(t, err)
+	require.NoError(t, cfg.ValidateEssentialConfig())
+	require.Zero(t, cfg.Storage.CharactersReloadInterval)
+
+	t.Setenv("CHARACTERS_RELOAD_INTERVAL", "-1m")
+	cfg, err = LoadConfig()
+	require.NoError(t, err)
+	require.ErrorContains(t, cfg.ValidateEssentialConfig(), "CHARACTERS_RELOAD_INTERVAL")
+}
+
 func TestWarnOnContradictoryGenerationSettings(t *testing.T) {
 	// Warnings only reach the log, so all this guarantees is that calling it does not fail.
 	// What each combination means is written in the comments and README; the behaviour is go-comic-kit's job.

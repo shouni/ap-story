@@ -85,7 +85,8 @@ None of the three has a default in the app; only the infrastructure's Terraform 
 | Variable | Description |
 | --- | --- |
 | `SERVICE_URL` / `PORT` | Public URL and listening port (Default: `http://localhost:8080` / `8080`). `SERVICE_URL` is also the OAuth redirect target, the M2M audience and the source of Slack notice links, so **set the web URL on the worker too**. |
-| `CHARACTERS_JSON_PATH` | go-character-kit's `characters.json` (GCS or local). Unset, go-character-kit's embedded default character definitions are used. |
+| `CHARACTERS_JSON_PATH` | go-character-kit's `characters.json` (GCS or local). Unset, go-character-kit's embedded default character definitions are used. Read at startup (a file that cannot be read or parsed stops startup), then reloaded every `CHARACTERS_RELOAD_INTERVAL`, so an added character or sheet appears without a restart. |
+| `CHARACTERS_RELOAD_INTERVAL` | How often `CHARACTERS_JSON_PATH` is read again (Default: `5m`). `0` turns reloading off (changes then need a restart); a negative value fails startup. A reload that cannot read or parse the file keeps the last good roster and logs a warning. The web and worker services reload separately, so they may disagree for up to one interval. |
 | `IMAGE_ASPECT_RATIO` | Aspect ratio shared by panels, pages and design sheets (`1:1` / `3:4` / `9:16` / `16:9`). Unset means `3:4`. A comic that names its own `aspect_ratio` uses that instead, and records it. |
 | `PANEL_IMAGE_SIZE` / `PAGE_IMAGE_SIZE` | Resolution of generated images (`1K` / `2K`). Unset means `1K` for panels and `2K` for pages and sheets. |
 | `MAX_CHAPTERS` / `MAX_PANELS_PER_CHAPTER` / `MAX_PANELS_PER_PAGE` | Caps on chapters, panels per chapter and panels per page. Unset means go-comic-kit's defaults. A script mode that declares `max_chapters` / `max_panels` in its front matter uses its own for the first two. |

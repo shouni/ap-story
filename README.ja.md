@@ -85,7 +85,8 @@ PIPELINE_TIMEOUT  <  TASK_DISPATCH_DEADLINE  <=  Cloud Run の timeout
 | 変数名 | 説明 |
 | --- | --- |
 | `SERVICE_URL` / `PORT` | 公開 URL と待ち受けポート (Default: `http://localhost:8080` / `8080`)。`SERVICE_URL` は OAuth のリダイレクト先・M2M 認証の audience・Slack 通知リンクの生成元を兼ねるため、**worker にも web の URL** を設定します。 |
-| `CHARACTERS_JSON_PATH` | go-character-kit の `characters.json`（GCS またはローカル）。未設定なら go-character-kit 埋め込みの既定キャラクター定義を使います。 |
+| `CHARACTERS_JSON_PATH` | go-character-kit の `characters.json`（GCS またはローカル）。未設定なら go-character-kit 埋め込みの既定キャラクター定義を使います。起動時に読み（読めない・壊れているときは起動しません）、以降は `CHARACTERS_RELOAD_INTERVAL` ごとに読み直すので、キャラクターや補助の設定画の追加は再起動なしで反映されます。 |
+| `CHARACTERS_RELOAD_INTERVAL` | `CHARACTERS_JSON_PATH` を読み直す間隔 (Default: `5m`)。`0` で読み直しません（反映は再起動から）。負数は起動時エラー。読み直しで読めない・壊れているときは、最後に読めた定義を使い続けて警告をログに出します。web と worker は別々に読み直すため、最大でこの間隔だけ食い違うことがあります。 |
 | `IMAGE_ASPECT_RATIO` | コマ・ページ・デザインシート共通の比率（`1:1` / `3:4` / `9:16` / `16:9`）。未設定なら `3:4`。漫画が自分の `aspect_ratio` を指定した場合はそちらを使い、作品に記録します。 |
 | `PANEL_IMAGE_SIZE` / `PAGE_IMAGE_SIZE` | 生成画像の解像度（`1K` / `2K`）。未設定ならコマ `1K`、ページ・シート `2K`。 |
 | `MAX_CHAPTERS` / `MAX_PANELS_PER_CHAPTER` / `MAX_PANELS_PER_PAGE` | 章数・章あたりのコマ数・ページあたりのコマ数の上限。未設定なら go-comic-kit の既定。front matter で `max_chapters` / `max_panels` を宣言した台本モードは、前の 2 つに自分の値を使います。 |
