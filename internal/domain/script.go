@@ -36,10 +36,15 @@ type ScriptDialogue struct {
 // of which chapter is being fixed". The page number is needed because the page is the unit
 // that gets recomposed when dialogue is fixed.
 type ScriptPanel struct {
-	PanelID   string           `json:"panel_id"`
-	ChapterID string           `json:"chapter_id,omitempty"`
-	Page      int              `json:"page,omitempty"`
-	Shot      string           `json:"shot,omitempty"`
+	PanelID   string `json:"panel_id"`
+	ChapterID string `json:"chapter_id,omitempty"`
+	Page      int    `json:"page,omitempty"`
+	Shot      string `json:"shot,omitempty"`
+	// Feature marks the page's feature panel (大ゴマ), which the page layout gives a full-width
+	// tier. Omitted (nil) keeps the panel's mark, so an edit that only fixes dialogue cannot
+	// clear the marks; true sets it and false clears it. A moved mark has its page planned
+	// again (ScriptChange.MovedFeatures).
+	Feature   *bool            `json:"feature,omitempty"`
 	Dialogues []ScriptDialogue `json:"dialogues"`
 }
 
@@ -95,6 +100,7 @@ func NewScriptDraft(state *kitcomic.MangaState) ScriptDraft {
 			ChapterID: panel.ChapterID,
 			Page:      panel.Page,
 			Shot:      panel.Shot,
+			Feature:   featureMark(panel.Feature),
 			Dialogues: lines,
 		})
 	}
@@ -131,6 +137,9 @@ func (d ScriptDraft) ApplyTo(state *kitcomic.MangaState, knownSpeaker func(strin
 
 	for i := range state.Panels {
 		state.Panels[i].Dialogues = applied[i]
+		if mark := d.Panels[i].Feature; mark != nil {
+			state.Panels[i].Feature = *mark
+		}
 	}
 	return nil
 }
@@ -183,6 +192,9 @@ func (p ScriptPanel) normalizedDialogues(knownSpeaker func(string) bool) ([]kitc
 type ScriptChange struct {
 	// ChangedLines is the number of dialogue lines whose text, speaker or kind changed.
 	ChangedLines int `json:"changed_lines"`
+	// MovedFeatures are the panels whose feature (大ゴマ) mark was set or cleared. A mark changes
+	// the layout only when the page is planned again, so it never lands in AffectedPages.
+	MovedFeatures []string `json:"moved_features,omitempty"`
 	// AffectedPages are the page numbers (ascending, no duplicates) holding the changed panels.
 	//
 	// The image model draws the dialogue in at page composition, so saving alone leaves the art as it was.
@@ -194,13 +206,18 @@ type ScriptChange struct {
 // When the panel sequences disagree (the shape ApplyTo rejects), only the panels that correspond are compared.
 func DiffScripts(before, after ScriptDraft) ScriptChange {
 	previous := make(map[string][]ScriptDialogue, len(before.Panels))
+	featured := make(map[string]bool, len(before.Panels))
 	for _, panel := range before.Panels {
 		previous[panel.PanelID] = panel.Dialogues
+		featured[panel.PanelID] = panel.Feature != nil && *panel.Feature
 	}
 
 	change := ScriptChange{}
 	pages := map[int]bool{}
 	for _, panel := range after.Panels {
+		if was, ok := featured[panel.PanelID]; ok && was != (panel.Feature != nil && *panel.Feature) {
+			change.MovedFeatures = append(change.MovedFeatures, panel.PanelID)
+		}
 		count := countChangedLines(previous[panel.PanelID], panel.Dialogues)
 		if count == 0 {
 			continue
@@ -239,4 +256,13 @@ func isKnownDialogueKind(kind string) bool {
 // effect, and a sung line, which belongs to the song rather than to whoever is in the panel.
 func speakerOptional(kind string) bool {
 	return slices.Contains(SpeakerlessDialogueKinds(), kind)
+}
+
+// featureMark is a panel's feature mark as the script shows it: true for a marked panel and
+// omitted otherwise, so the script of a work without marks reads as before.
+func featureMark(marked bool) *bool {
+	if !marked {
+		return nil
+	}
+	return &marked
 }

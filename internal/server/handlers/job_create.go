@@ -11,6 +11,7 @@ import (
 
 	"github.com/shouni/ap-story/internal/adapters/prompts"
 	"github.com/shouni/ap-story/internal/domain"
+	kitports "github.com/shouni/go-comic-kit/ports"
 
 	"github.com/shouni/go-serve-kit/respond"
 )
@@ -39,6 +40,9 @@ type composeComicRequest struct {
 	// PageComposition is how the pages are composed: "model" (the default, the image model draws
 	// the page and its lettering) or "layout" (laid out and lettered in code, no AI call).
 	PageComposition string `json:"page_composition"`
+	// PanelCount is the exact number of panels per chapter. 0 lets the script decide within the
+	// script mode's max_panels; more than that is refused.
+	PanelCount int `json:"panel_count"`
 }
 
 // enqueueResponse is the shared response of the enqueue endpoints.
@@ -75,6 +79,7 @@ func (h *Handler) newComposeTask(req composeComicRequest) (domain.Task, error) {
 		AspectRatio:     strings.TrimSpace(req.AspectRatio),
 		CharacterIDs:    trimmedIDs(req.CharacterIDs),
 		PageComposition: strings.TrimSpace(req.PageComposition),
+		PanelCount:      req.PanelCount,
 	}
 	return task, nil
 }
@@ -104,7 +109,36 @@ func (h *Handler) validateChoices(task domain.Task) error {
 			return err
 		}
 	}
+	if err := h.validatePanelCount(task); err != nil {
+		return err
+	}
 	return h.validateCast(task)
+}
+
+// validatePanelCount refuses a panel count above the script mode's max_panels (or go-comic-kit's
+// default chapter limit for a mode that declares none) before the job is queued: the worker would
+// refuse it only after the outline had been paid for.
+func (h *Handler) validatePanelCount(task domain.Task) error {
+	if task.PanelCount <= 0 {
+		return nil
+	}
+	limit := kitports.DefaultMaxPanelsPerChapter
+	for _, mode := range h.scriptModes {
+		if mode.Name == task.ScriptMode && mode.MaxPanels > 0 {
+			limit = mode.MaxPanels
+		}
+	}
+	if task.ScriptMode == "" {
+		for _, mode := range h.scriptModes {
+			if mode.Name == "default" && mode.MaxPanels > 0 {
+				limit = mode.MaxPanels
+			}
+		}
+	}
+	if task.PanelCount > limit {
+		return fmt.Errorf("コマ数は %d までです（台本モードの上限）", limit)
+	}
+	return nil
 }
 
 // validateCast checks that everyone a new comic is limited to is a registered character:

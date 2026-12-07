@@ -44,6 +44,7 @@ func (OutlineStep) Execute(ctx context.Context, pc *Context) error {
 		CharacterIDs: pc.cast(),
 		Lang:         pc.Task.Lang,
 		AspectRatio:  aspectRatio,
+		PanelCount:   pc.Task.PanelCount,
 	})
 	if err != nil {
 		return fmt.Errorf("outline: %w", err)

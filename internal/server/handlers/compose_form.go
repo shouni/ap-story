@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/shouni/ap-story/internal/domain"
@@ -28,6 +29,8 @@ type composeFormData struct {
 	// Langs / AspectRatios are the options for the page language and the image ratio.
 	Langs        []selectOption
 	AspectRatios []selectOption
+	// PanelCount is the exact panel count entered (0 shows an empty field: the script decides).
+	PanelCount int
 	// Characters are the cast checkboxes. None ticked means the script mode's own cast.
 	Characters   []selectOption
 	ErrorMessage string
@@ -50,6 +53,7 @@ func (h *Handler) buildComposeFormData(req composeComicRequest) composeFormData 
 			{Value: domain.LangEnglish, Label: "English（横書き・左から右）", Selected: req.Lang == domain.LangEnglish},
 		},
 		AspectRatios: aspectRatioOptions(req.AspectRatio),
+		PanelCount:   req.PanelCount,
 		Characters:   h.castOptions(req.CharacterIDs),
 	}
 }
@@ -111,6 +115,7 @@ func (h *Handler) createComicForm(w http.ResponseWriter, r *http.Request) {
 		Lang:         strings.TrimSpace(r.PostFormValue("lang")),
 		AspectRatio:  strings.TrimSpace(r.PostFormValue("aspect_ratio")),
 		CharacterIDs: trimmedIDs(r.PostForm["character_ids"]),
+		PanelCount:   panelCountValue(r.PostFormValue("panel_count")),
 		// This form only makes the script. When it is pressed, the outline has not run yet and
 		// nobody knows how many panels there will be. Do not have someone approve a payment of unknown size.
 		// Images start from the work's detail page, where the panel count is visible (the JSON API can run to the end).
@@ -148,4 +153,19 @@ func (h *Handler) createComicForm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.render(w, r, http.StatusAccepted, "accepted.html", "受付完了", newComposeAcceptedData(task.JobID))
+}
+
+// panelCountValue reads the form's panel count. Empty is 0 (the script decides); a value that is
+// not a number becomes -1, which ValidateSubmission refuses instead of quietly letting the
+// script decide.
+func panelCountValue(raw string) int {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil {
+		return -1
+	}
+	return n
 }

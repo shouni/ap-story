@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,7 +11,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	kitcomic "github.com/shouni/go-comic-kit/comic"
+	kitports "github.com/shouni/go-comic-kit/ports"
 
+	"github.com/shouni/ap-story/internal/adapters/prompts"
 	"github.com/shouni/ap-story/internal/domain"
 )
 
@@ -244,5 +247,96 @@ func TestUpdateComicScriptRejectsAnUnknownSpeaker(t *testing.T) {
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400 (body: %s)", rec.Code, rec.Body.String())
+	}
+}
+
+// featureScriptState is one drawn six-panel 3:4 page whose feature mark is on p3.
+func featureScriptState() *kitcomic.MangaState {
+	state := &kitcomic.MangaState{ID: scriptJobID, AspectRatio: "3:4", Chapters: []kitcomic.Chapter{{ID: "ch01"}}}
+	for i := 1; i <= 6; i++ {
+		state.Panels = append(state.Panels, kitcomic.Panel{
+			ID: fmt.Sprintf("ch01-p%02d", i), ChapterID: "ch01", Page: 1, Shot: "medium",
+			Generation: &kitcomic.GenerationRecord{ImageURL: fmt.Sprintf("gs://b/p%d.png", i)},
+		})
+	}
+	state.Panels[2].Feature = true
+	return state
+}
+
+func featureEditBody(marks map[int]string) string {
+	parts := make([]string, 6)
+	for i := range parts {
+		feature := ""
+		if mark, ok := marks[i+1]; ok {
+			feature = `,"feature":` + mark
+		}
+		parts[i] = fmt.Sprintf(`{"panel_id":"ch01-p%02d"%s,"dialogues":[]}`, i+1, feature)
+	}
+	return `{"panels":[` + strings.Join(parts, ",") + `]}`
+}
+
+// Moving the feature mark plans the page again, so the newly marked panel gets the full-width
+// tier, and reports the drawn panels whose slot changed shape.
+func TestUpdateComicScriptReplansThePageOfAMovedFeatureMark(t *testing.T) {
+	t.Parallel()
+	state := featureScriptState()
+	planned, _ := kitports.PlanPageLayout(state, prompts.PanelWeigher{}, 1)
+	state.SetPageLayout(planned)
+	repo := &fakeComicRepository{states: map[string]*kitcomic.MangaState{scriptJobID: state}}
+	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, repo)
+
+	rec := httptest.NewRecorder()
+	h.JobScriptUpdate(rec, scriptRequest(t, http.MethodPut, featureEditBody(map[int]string{3: "false", 4: "true"})))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d (body: %s)", rec.Code, rec.Body.String())
+	}
+	if len(repo.saved) != 1 {
+		t.Fatalf("save count = %d, want 1 (a moved mark alone is a change)", len(repo.saved))
+	}
+	saved := repo.saved[0]
+	for _, tier := range saved.PageLayoutFor(1).Tiers {
+		if len(tier.Slots) == 1 && tier.Slots[0].PanelID != "ch01-p04" {
+			t.Errorf("tiers = %+v, want only p04 alone", saved.PageLayoutFor(1).Tiers)
+		}
+	}
+	var got struct {
+		MovedFeatures []string `json:"moved_features"`
+		Layout        *struct {
+			Pages        []int `json:"pages"`
+			RedrawPanels []struct {
+				PanelID string `json:"panel_id"`
+			} `json:"redraw_panels"`
+		} `json:"layout"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.MovedFeatures) != 2 || got.Layout == nil || len(got.Layout.Pages) != 1 {
+		t.Fatalf("response = %s, want two moved marks and page 1 replanned", rec.Body.String())
+	}
+	redraw := map[string]bool{}
+	for _, p := range got.Layout.RedrawPanels {
+		redraw[p.PanelID] = true
+	}
+	if !redraw["ch01-p04"] {
+		t.Errorf("redraw_panels = %v, want p04 (drawn at 3:4, now full width)", got.Layout.RedrawPanels)
+	}
+}
+
+// An edit that does not send feature keeps the marks and the layout.
+func TestUpdateComicScriptKeepsMarksItDoesNotSend(t *testing.T) {
+	t.Parallel()
+	repo := &fakeComicRepository{states: map[string]*kitcomic.MangaState{scriptJobID: featureScriptState()}}
+	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, repo)
+	rec := httptest.NewRecorder()
+	h.JobScriptUpdate(rec, scriptRequest(t, http.MethodPut, featureEditBody(nil)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d (body: %s)", rec.Code, rec.Body.String())
+	}
+	if len(repo.saved) != 0 {
+		t.Errorf("save count = %d, want 0: nothing changed", len(repo.saved))
+	}
+	if strings.Contains(rec.Body.String(), `"layout"`) {
+		t.Errorf("response = %s, want no replan", rec.Body.String())
 	}
 }
