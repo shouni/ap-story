@@ -9,7 +9,7 @@ require (
 	github.com/shouni/gcp-kit v1.22.2
 	github.com/shouni/genai-kit v1.10.0
 	github.com/shouni/go-character-kit v1.6.1
-	github.com/shouni/go-comic-kit v1.16.0
+	github.com/shouni/go-comic-kit v1.17.0
 	github.com/shouni/go-http-kit v1.13.6
 	github.com/shouni/go-notify v1.6.6
 	github.com/shouni/go-prompt-kit v1.7.3

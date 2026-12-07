@@ -82,6 +82,11 @@
                 </select>
                 <div class="form-text">コマとページの比率です。作品に記録され、あとから変えられません。</div>
             </div>
+            <div class="col-12 col-md-6">
+                <label for="panel_count" class="form-label fw-bold">コマ数</label>
+                <input type="number" class="form-control" id="panel_count" name="panel_count" min="1" max="8"{{if .Data.PanelCount}} value="{{.Data.PanelCount}}"{{end}} placeholder="おまかせ">
+                <div class="form-text">1章をちょうどこのコマ数で書きます。空欄なら台本が決めます。上限は台本モードの最大コマ数です。各ページの見せ場1コマが横幅いっぱいの大ゴマになります。</div>
+            </div>
         </div>
 
         {{if .Data.Characters}}
