@@ -39,16 +39,18 @@ type tierView struct {
 // With a uniform two-column grid, the wide panel that always opens a chapter is squashed to half width,
 // and the silent close-ups meant to make a pause sit at the same size as the key panels.
 //
-// The geometry is go-comic-kit's (comic.PlanPageLayout, which the kit also runs when a chapter
+// The geometry is go-comic-kit's (comic.PlanPageLayoutFor, which keeps the script's
+// feature panel (大ゴマ) mark, which the kit also runs when a chapter
 // is written, with PanelWeigher's weights); this side owns only what a shot is called and how
 // much it weighs. A page whose layout the kit hands over (PagePromptData.Layout) is placed by
 // that layout instead (placementsFor).
 func planPageLayout(panels []comic.Panel) []panelPlacement {
-	ids := make([]string, len(panels))
+	weights := panelWeights(panels)
+	planned := make([]comic.LayoutPanel, len(panels))
 	for i := range panels {
-		ids[i] = panels[i].ID
+		planned[i] = comic.LayoutPanel{ID: panels[i].ID, Weight: weights[i], Feature: panels[i].Feature}
 	}
-	return placementsFor(comic.PlanPageLayout(0, ids, panelWeights(panels)), panels)
+	return placementsFor(comic.PlanPageLayoutFor(0, planned, comic.DefaultPageAspect), panels)
 }
 
 // panelWeights weighs every panel of a page, in order.

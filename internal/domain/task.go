@@ -141,7 +141,11 @@ type Task struct {
 	// default (IMAGE_ASPECT_RATIO). For compose_keyframes it is one of KeyframeAspectRatios;
 	// empty means DefaultKeyframeAspectRatio.
 	AspectRatio string `json:"aspect_ratio,omitempty"`
-	Layout      string `json:"layout,omitempty"`
+	// PanelCount is, for compose_comic, the exact number of panels each chapter is written
+	// with (recorded on the state as MangaState.PanelCount, so a regenerated chapter has as
+	// many). 0 lets the script model choose within the script mode's max_panels.
+	PanelCount int    `json:"panel_count,omitempty"`
+	Layout     string `json:"layout,omitempty"`
 	// ReferenceURLOverride / VisualCuesOverride are one-off overrides applied only when a single
 	// character is chosen (they correspond to go-comic-kit's DesignOverride).
 	ReferenceURLOverride string   `json:"reference_url_override,omitempty"`
@@ -269,6 +273,9 @@ func (t Task) validateComposeComicSubmission() error {
 	}
 	if err := validateComicAspectRatio(t.AspectRatio); err != nil {
 		return err
+	}
+	if t.PanelCount < 0 {
+		return fmt.Errorf("panel_count must be 0 (the script decides) or a positive number")
 	}
 	return validatePageComposition(t.PageComposition)
 }

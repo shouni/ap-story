@@ -140,8 +140,8 @@ func TestPagePromptFullWidthImpactForOddCount(t *testing.T) {
 		t.Fatalf("BuildPage() error = %v", err)
 	}
 	for _, want := range []string{
-		"TIER 1 (45% of the page height): PANEL 1 = RIGHT, 50% of the width | PANEL 2 = LEFT, 50% of the width.",
-		"TIER 2 (55% of the page height): PANEL 3 = FULL WIDTH.",
+		"TIER 1 (35% of the page height): PANEL 1 = RIGHT, 50% of the width | PANEL 2 = LEFT, 50% of the width.",
+		"TIER 2 (65% of the page height): PANEL 3 = FULL WIDTH.",
 		"PANEL 3 [FULL-WIDTH IMPACT]",
 	} {
 		if !strings.Contains(user, want) {
@@ -150,8 +150,10 @@ func TestPagePromptFullWidthImpactForOddCount(t *testing.T) {
 	}
 }
 
-// TestPageLayoutFollowsPanelContent checks that the layout is decided by the panels' content.
-// With a uniform two-column grid, the long shot that always opens a chapter is squashed to half width.
+// TestPageLayoutFollowsPanelContent checks that the layout is decided by the panels' content,
+// the way a Japanese page is cut: the heaviest panel (here the closing shout on a long shot)
+// is the page's one feature panel (大ゴマ), full width and in the tallest tier, and the rest
+// share tiers. A uniform two-column grid squashes every panel to the same size.
 func TestPageLayoutFollowsPanelContent(t *testing.T) {
 	t.Parallel()
 
@@ -168,24 +170,32 @@ func TestPageLayoutFollowsPanelContent(t *testing.T) {
 	}
 
 	layout := planPageLayout(panels)
-	for _, tc := range []struct {
-		panel  int
-		column string
-	}{
-		{0, columnFull},  // the chapter's opening long shot
-		{1, columnRight}, // the exchange; wider than its partner, a silent close-up
-		{2, columnLeft},
-		{5, columnFull}, // the feature panel closing on a shout
-	} {
-		if got := layout[tc.panel].Column; got != tc.column {
-			t.Errorf("PANEL %d position = %s, want %s", tc.panel+1, got, tc.column)
+	for i, place := range layout {
+		if (place.Column == columnFull) != (i == 5) {
+			t.Errorf("PANEL %d position = %s; want only PANEL 6 (the closing shout) full width", i+1, place.Column)
 		}
 	}
-	if layout[1].Width <= layout[2].Width {
-		t.Errorf("the exchange panel is not wider than the silent close-up: %d%% vs %d%%", layout[1].Width, layout[2].Width)
+	for i := range 5 {
+		if layout[5].Height <= layout[i].Height {
+			t.Errorf("the feature panel's tier is not the tallest: %d%% vs PANEL %d's %d%%", layout[5].Height, i+1, layout[i].Height)
+		}
 	}
-	if layout[5].Height <= layout[2].Height {
-		t.Errorf("the closing panel's tier is not taller than the explanation's tier: %d%% vs %d%%", layout[5].Height, layout[2].Height)
+}
+
+// A panel the script marked as the feature panel is the 大ゴマ even when another weighs more.
+func TestPageLayoutKeepsTheMarkedFeaturePanel(t *testing.T) {
+	t.Parallel()
+	panels := make([]comic.Panel, 6)
+	for i := range panels {
+		panels[i] = comic.Panel{ID: fmt.Sprintf("p%d", i+1), Shot: "medium"}
+	}
+	panels[0].Shot = "wide"
+	panels[2].Feature = true
+	layout := planPageLayout(panels)
+	for i, place := range layout {
+		if (place.Column == columnFull) != (i == 2) {
+			t.Errorf("PANEL %d position = %s; want only the marked PANEL 3 full width", i+1, place.Column)
+		}
 	}
 }
 

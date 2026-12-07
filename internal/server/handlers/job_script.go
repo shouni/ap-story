@@ -5,12 +5,15 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	characterkit "github.com/shouni/go-character-kit/character"
 	kitcomic "github.com/shouni/go-comic-kit/comic"
+	kitports "github.com/shouni/go-comic-kit/ports"
 
+	"github.com/shouni/ap-story/internal/adapters/prompts"
 	"github.com/shouni/ap-story/internal/domain"
 
 	"github.com/shouni/go-serve-kit/respond"
@@ -82,10 +85,21 @@ func (h *Handler) JobScriptUpdate(w http.ResponseWriter, r *http.Request) {
 
 	after := domain.NewScriptDraft(state)
 	change := domain.DiffScripts(before, after)
+	replanned := replanFeaturePages(state, change.MovedFeatures)
+	if replanned != nil {
+		// A replanned page has to be composed again like a page with fixed lines: on a work
+		// laid out in code that is the free relettering below, otherwise the caller's call.
+		for _, page := range replanned.Pages {
+			if !slices.Contains(change.AffectedPages, page) {
+				change.AffectedPages = append(change.AffectedPages, page)
+			}
+		}
+		slices.Sort(change.AffectedPages)
+	}
 
 	// If nothing changed, nothing is written. Overwriting the state on every save would open the window
 	// for a race with a running job for a request that changes nothing.
-	if change.ChangedLines > 0 {
+	if change.ChangedLines > 0 || len(change.MovedFeatures) > 0 {
 		if err := h.repository.SaveState(r.Context(), jobID, state); err != nil {
 			respond.ServerErrorJSON(w, r, http.StatusInternalServerError, err, "failed to save comic script", "job_id", jobID)
 			return
@@ -96,6 +110,7 @@ func (h *Handler) JobScriptUpdate(w http.ResponseWriter, r *http.Request) {
 		JobID:        jobID,
 		ScriptChange: change,
 		Script:       after,
+		Layout:       replanned,
 		Relettering:  h.reletterAfterEdit(r, jobID, state, change),
 	})
 }
@@ -115,7 +130,7 @@ type relettering struct {
 // the pages without anyone asking; on a model-composed work each page is a paid generation and
 // stays the caller's call (affected_pages). Returns nil when nothing was started.
 func (h *Handler) reletterAfterEdit(r *http.Request, jobID string, state *kitcomic.MangaState, change domain.ScriptChange) *relettering {
-	if !state.LaysOutPages() || change.ChangedLines == 0 {
+	if !state.LaysOutPages() || len(change.AffectedPages) == 0 {
 		return nil
 	}
 	var pages []int
@@ -148,8 +163,82 @@ type scriptUpdateResponse struct {
 	// Script is the script after saving. Normalisation such as removing empty lines applies, so it
 	// is not necessarily identical to what was sent.
 	Script domain.ScriptDraft `json:"script"`
+	// Layout is set when a moved feature mark had its pages planned again.
+	Layout *layoutReplan `json:"layout,omitempty"`
 	// Relettering is set when the edit queued reletter_pages (a work laid out in code).
 	Relettering *relettering `json:"relettering,omitempty"`
+}
+
+// layoutReplan reports the pages planned again because their feature (大ゴマ) mark moved.
+type layoutReplan struct {
+	// Pages are the pages whose recorded layout was replaced.
+	Pages []int `json:"pages"`
+	// RedrawPanels are the drawn panels whose slot now wants another ratio than the one they
+	// were drawn at. They keep their image (center-cropped into the new slot) until
+	// regenerate_panel draws them again, which is a paid generation and the caller's call.
+	RedrawPanels []panelRedraw `json:"redraw_panels,omitempty"`
+	// SqueezedFeatures are marked panels that still share a tier: a 3:4 page has room for one
+	// full-width tier, so a second mark, or a mark that would leave another panel alone in a
+	// tier, cannot be honoured.
+	SqueezedFeatures []string `json:"squeezed_features,omitempty"`
+}
+
+// panelRedraw is one drawn panel whose slot changed shape.
+type panelRedraw struct {
+	PanelID string `json:"panel_id"`
+	// DrawnAt is the ratio its current image was drawn at; SlotRatio is the one its slot wants.
+	DrawnAt   string `json:"drawn_at"`
+	SlotRatio string `json:"slot_ratio"`
+}
+
+// replanFeaturePages plans again every page holding a panel whose feature mark moved, the way
+// the chapter script planned it, and records the result on state. Recorded layouts are never
+// replanned otherwise, so without this a moved mark would change nothing on the page.
+// Returns nil when no mark moved.
+func replanFeaturePages(state *kitcomic.MangaState, moved []string) *layoutReplan {
+	if len(moved) == 0 || state.IsKeyframes() {
+		return nil
+	}
+	pages := map[int]bool{}
+	for _, id := range moved {
+		if panel := state.PanelByID(id); panel != nil && panel.Page > 0 {
+			pages[panel.Page] = true
+		}
+	}
+	out := &layoutReplan{}
+	for page := range pages {
+		planned, ok := kitports.PlanPageLayout(state, prompts.PanelWeigher{}, page)
+		if !ok {
+			continue
+		}
+		state.SetPageLayout(planned)
+		out.Pages = append(out.Pages, page)
+	}
+	if len(out.Pages) == 0 {
+		return nil
+	}
+	slices.Sort(out.Pages)
+	pageRatio := state.AspectRatio
+	if pageRatio == "" {
+		pageRatio = kitports.DefaultAspectRatio
+	}
+	for _, page := range out.Pages {
+		for _, panel := range state.PanelsForPage(page) {
+			if panel.Generation == nil {
+				continue
+			}
+			drawn := panel.Generation.AspectRatio
+			if drawn == "" {
+				drawn = pageRatio // recorded before the request's ratio was kept: drawn at the page's
+			}
+			want, ok := kitports.SlotAspectRatio(state, panel.ID, pageRatio)
+			if ok && want != drawn {
+				out.RedrawPanels = append(out.RedrawPanels, panelRedraw{PanelID: panel.ID, DrawnAt: drawn, SlotRatio: want})
+			}
+		}
+	}
+	out.SqueezedFeatures = state.SqueezedFeatures()
+	return out
 }
 
 // knownSpeaker reports whether a speaker ID is a registered character in chars. It takes one
