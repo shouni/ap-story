@@ -124,7 +124,7 @@ type Task struct {
 	// Script is the provided script of compose_comic_script.
 	Script *ComicScript `json:"script,omitempty"`
 	// PageComposition is how the work's pages are composed (one of PageCompositions), for
-	// compose_comic (empty: the image model), compose_comic_script (empty: laid out in code)
+	// compose_comic and compose_comic_script (empty: laid out in code)
 	// and duplicate_comic (empty: the source's). It is recorded on the state.
 	PageComposition string `json:"page_composition,omitempty"`
 	// Cuts are the cut list, in order (at most MaxKeyframeCuts).

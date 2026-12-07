@@ -55,8 +55,13 @@ func (OutlineStep) Execute(ctx context.Context, pc *Context) error {
 	// (the same reason the kit records StyleMode / ScriptMode).
 	manga.TextModel = pc.Task.TextModel
 	manga.ImageModel = pc.Task.ModelOverride
-	// How the pages are composed is the work's, decided here like the style (empty: the model).
+	// How the pages are composed is the work's, decided here like the style. Unspecified is
+	// laid out in code since 2026-12-07, and it is recorded as "layout" rather than left empty:
+	// an empty value on the state means the image model, which is what older works were made with.
 	manga.PageComposition = pc.Task.PageComposition
+	if manga.PageComposition == "" {
+		manga.PageComposition = comic.PageCompositionLayout
+	}
 	pc.Manga = manga
 	saveManuscript(ctx, pc)
 	return nil
