@@ -37,8 +37,8 @@ type composeComicRequest struct {
 	// CharacterIDs are the only characters the script may use. Empty means the script mode's own
 	// cast, or every character when the mode declares none.
 	CharacterIDs []string `json:"character_ids"`
-	// PageComposition is how the pages are composed: "model" (the default, the image model draws
-	// the page and its lettering) or "layout" (laid out and lettered in code, no AI call).
+	// PageComposition is how the pages are composed: "layout" (the default, laid out and lettered
+	// in code, no AI call) or "model" (the image model draws the page and its lettering).
 	PageComposition string `json:"page_composition"`
 	// PanelCount is the exact number of panels per chapter. 0 lets the script decide within the
 	// script mode's max_panels; more than that is refused.

@@ -244,3 +244,31 @@ func TestDuplicateComicFailsWhenTheSourceIsMissing(t *testing.T) {
 		t.Error("a state was saved for a copy that never happened")
 	}
 }
+
+// compose_comic lays its pages out in code unless the Task asks for the image model, and records
+// "layout" explicitly: an empty value on the state reads as the model, which older works used.
+// The exact panel count reaches the outline, which records it on the work.
+func TestComposeComicDefaultsToPagesLaidOutInCode(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ asked, want string }{
+		{"", comic.PageCompositionLayout},
+		{comic.PageCompositionModel, comic.PageCompositionModel},
+	} {
+		store := newMemStore()
+		outline := &fakeOutline{}
+		r := formatRunner(t, store, outline, &fakeChapterScript{}, &fakePanel{}, &fakePage{})
+		task := &domain.Task{
+			Command: domain.TaskCommandComposeComic, JobID: "job-comp", SourceText: "x",
+			PageComposition: tc.asked, PanelCount: 6, StopAfterScript: true,
+		}
+		if err := r.Run(context.Background(), task); err != nil {
+			t.Fatalf("Run failed: %v", err)
+		}
+		if got := loadSavedState(t, store, "job-comp").PageComposition; got != tc.want {
+			t.Errorf("asked %q: page composition = %q, want %q", tc.asked, got, tc.want)
+		}
+		if outline.lastReq.PanelCount != 6 {
+			t.Errorf("outline PanelCount = %d, want the Task's 6", outline.lastReq.PanelCount)
+		}
+	}
+}
