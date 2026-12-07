@@ -57,7 +57,15 @@ Draw it following the scene direction, with these rules:
 	cuePriority = "The subject descriptions define who each subject is: face, hair, eyes, outfit and accessories. Where one describes shading, line work, lighting or an overall color palette, follow the Style below instead."
 
 	// panelEditInstruction is the shared prefix that instructs keeping the composition in edit mode.
-	panelEditInstruction = "Edit the attached manga panel image. Keep the composition, character poses, background, and art style unchanged. Apply ONLY this change: "
+	panelEditInstruction = "Edit the attached manga panel image. Keep the composition, character poses, background, and art style unchanged. The art runs to every edge of the image: if it has a border, frame line or plain margin around it, continue the scene into that space instead of keeping it. Apply ONLY this change: "
+
+	// fullBleedPanel and fullBleedNegative go into a panel for a page laid out in code, where
+	// the page draws each slot's frame: a frame the model drew too shows as a second, inner
+	// one (a 2026-12-07 panel came with a white margin and a black line, and its edit kept them).
+	// go-comic-kit also trims such a frame when it lays the page out; this keeps it from being
+	// drawn. A model-composed page's panel prompt is unchanged.
+	fullBleedPanel    = "The art runs to every edge of the image: no panel border, frame line or plain margin around it; the page draws its own frame."
+	fullBleedNegative = "panel border, frame line, white margin, inset frame"
 
 	// keyframeEditInstruction replaces panelEditInstruction for a keyframe: the image is a
 	// full-bleed still for a video, and calling it a manga panel invites a border or gutters.
@@ -145,6 +153,11 @@ func (p PanelPrompt) BuildPanel(data *ports.PanelPromptData) (string, string, st
 	if room := letteringRoom(data); room != "" {
 		sb.WriteString("\n")
 		sb.WriteString(room)
+	}
+	if data.PageComposition == comic.PageCompositionLayout {
+		sb.WriteString("\n")
+		sb.WriteString(fullBleedPanel)
+		negative += ", " + fullBleedNegative
 	}
 	sb.WriteString("\nNo speech bubbles, no text.")
 

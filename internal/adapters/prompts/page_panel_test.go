@@ -576,10 +576,37 @@ func TestPanelPromptKeepsRoomForLetteringOnlyOnLaidOutPages(t *testing.T) {
 	if en := build(comic.PageCompositionLayout, "en"); !strings.Contains(en, "top-left part of the frame") {
 		t.Errorf("en layout prompt does not start at the top left:\n%s", en)
 	}
-	// A panel with no lines asks for no room at all.
+	// A panel with no lines asks for no room at all, only for art that runs to every edge,
+	// since the page draws the frame.
 	panel.Dialogues = nil
-	if quiet := build(comic.PageCompositionLayout, "ja"); quiet != build("", "ja") {
-		t.Errorf("a silent laid-out panel's prompt differs from the model-composed one:\n%s", quiet)
+	quiet := build(comic.PageCompositionLayout, "ja")
+	if strings.Contains(quiet, "afterwards") || !strings.Contains(quiet, fullBleedPanel) {
+		t.Errorf("a silent laid-out panel's prompt asks for room, or not for full-bleed art:\n%s", quiet)
+	}
+	if strings.Replace(quiet, "\n"+fullBleedPanel, "", 1) != build("", "ja") {
+		t.Errorf("a silent laid-out panel's prompt differs from the model-composed one beyond the full-bleed line:\n%s", quiet)
+	}
+}
+
+// A panel for a page laid out in code asks for no frame of its own, in the prompt and the
+// negative; a model-composed panel's negative is unchanged.
+func TestLaidOutPanelAsksForNoFrameOfItsOwn(t *testing.T) {
+	t.Parallel()
+	p := testPanelPrompt(t)
+	cm := testCharacters(t)
+	build := func(composition string) (string, string) {
+		_, user, negative, err := p.BuildPanel(&ports.PanelPromptData{Panel: comic.Panel{ID: "p1"}, Characters: cm, PageComposition: composition})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return user, negative
+	}
+	user, negative := build(comic.PageCompositionLayout)
+	if !strings.Contains(user, fullBleedPanel) || !strings.Contains(negative, fullBleedNegative) {
+		t.Errorf("laid-out panel: user %q / negative %q, want the full-bleed line and negative", user, negative)
+	}
+	if _, modelNegative := build(comic.PageCompositionModel); strings.Contains(modelNegative, "white margin") {
+		t.Errorf("model-composed panel negative changed: %q", modelNegative)
 	}
 }
 
