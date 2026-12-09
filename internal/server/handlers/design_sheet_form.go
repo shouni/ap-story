@@ -137,24 +137,6 @@ func (h *Handler) newDesignSheetTask(p designSheetTaskParams) (domain.Task, erro
 	}, nil
 }
 
-// resolveDesignSheetSeed prefers an explicit seed; when none is given and exactly one character
-// is chosen, it falls back to the seed registered in characters.json. With several characters
-// (a composed design sheet) it does not fall back, since there is no single answer for whose seed
-// to use.
-func (h *Handler) resolveDesignSheetSeed(characterIDs []string, explicit *int64) *int64 {
-	if explicit != nil {
-		return explicit
-	}
-	if len(characterIDs) != 1 {
-		return nil
-	}
-	char := h.roster().GetCharacter(characterIDs[0])
-	if char == nil {
-		return nil
-	}
-	return char.Seed
-}
-
 // createDesignSheetForm handles POST /jobs (command=generate_design_sheet) and enqueues a
 // generate_design_sheet job from the form input.
 func (h *Handler) createDesignSheetForm(w http.ResponseWriter, r *http.Request) {
@@ -187,7 +169,6 @@ func (h *Handler) createDesignSheetForm(w http.ResponseWriter, r *http.Request) 
 		ModelOverride:        modelOverride,
 		ReferenceURLOverride: referenceURLOverride,
 		VisualCuesOverride:   splitVisualCues(visualCuesOverrideRaw),
-		Seed:                 h.resolveDesignSheetSeed(characterIDs, nil),
 	})
 	if err != nil {
 		slog.Error("failed to generate job id", "error", err)
