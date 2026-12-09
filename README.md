@@ -22,7 +22,7 @@ which also carries what the works list shows, so the list is a Firestore query.
   image generation starts on the work's detail page, once the panel count is visible.
 * **Work can resume midway.** The state is saved at each break in the process, and `render_comic` fills in only
   the panels and pages not yet generated.
-* **Panels and pages can be fixed one by one.** Rerolling the seed and edit instructions ("make the expression a smile")
+* **Panels and pages can be fixed one by one.** Redraws and edit instructions ("make the expression a smile")
   are enqueued as jobs.
 * **Script dialogue can be fixed from the screen and the API.** Fixed dialogue appears in the art once the affected pages are recomposed.
 * **People and machines use the same URLs.** Browsers use a Google OAuth session and AI agents use
@@ -171,8 +171,8 @@ goes through the same function for the screen and the API.
 2. Check the script at `/jobs/{jobID}`, then **choose the image model and press "コマを生成" (generate panels)**. You can start with the
    whole work or, from a chapter card, with a single chapter. If it fails midway, "続きのコマを生成" (generate remaining panels) fills in only what is missing.
 3. Once the panels are all there, the button in the same place changes to "ページを合成" (compose pages).
-4. Fix individual panels and pages you do not like from the detail page. Shuffle (`bi-shuffle`) rerolls the
-   seed and the pencil (`bi-pencil`) makes a partial edit by instruction (it takes the generated image as input, so it is
+4. Fix individual panels and pages you do not like from the detail page. Shuffle (`bi-shuffle`) draws the
+   panel again and the pencil (`bi-pencil`) makes a partial edit by instruction (it takes the generated image as input, so it is
    not shown for panels not yet generated). "台本を再生成" (regenerate script) on a chapter heading remakes only that chapter's name
    (its panels have to be remade).
 5. Touch up dialogue in the "台本" (script) tab. Saving returns the page numbers that need recomposing, so
@@ -219,7 +219,7 @@ run the go-comic-kit operation → save the state", and `render_comic` skips pan
 | `stop_after_script` / `stop_after_panels` | Stop after the script / after the panels. A `compose_comic` from the form always carries the former. |
 | `chapter_id` / `panel_id` / `page` | The target chapter (`ch01`) / panel (`ch01-p03`) / page number (1-based). |
 | `character_ids`, `aspect_ratio`, `layout`, `reference_url_override`, `visual_cues_override` | Input to `generate_design_sheet`. `aspect_ratio` defaults to `16:9`. The two overrides apply only when a single character is given. `layout` is empty (three-view turnaround), `single` (one full-body pose, a reference anchor), one of the supplementary sheets `expressions` / `outfit` / `parts`, or `portrait` (one calm front-facing head-and-shoulders face, for a video tool's face slot; not a sheet kind, so it is not curated into `sheets`), which take one character at a time; anything else is a 400. A character with no `reference_url` is drawn from her `visual_cues` alone (a new character's first sheet). |
-| `seed` / `edit_prompt` / `prompt_override` | Generation conditions for `regenerate_panel` / `regenerate_page` / `generate_design_sheet`. Omitting `seed` reuses the previous generation conditions, and adding `edit_prompt` makes it an edit that takes the generated image as input. |
+| `seed` / `edit_prompt` / `prompt_override` | Generation conditions for `regenerate_panel` / `regenerate_page` / `generate_design_sheet`. `seed` is sent to the model only when given (some image models refuse it; without it the model draws a new picture), and adding `edit_prompt` makes it an edit that takes the generated image as input. |
 
 The choices of script mode, art-style mode and models are recorded in `comic_state.json`, and **jobs run later
 inherit them.** `render_comic` after checking the script, remaking a chapter's script, and regenerating panels and pages
