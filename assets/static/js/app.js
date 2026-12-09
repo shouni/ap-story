@@ -172,10 +172,6 @@ window.App.enqueueRegenerate = async ({ jobId, payload, button, pendingLabel = '
     }
 };
 
-// randomSeed makes a new seed for regeneration.
-// Without a new seed go-comic-kit generates under the same conditions as before, so the art does not change.
-const randomSeed = () => Math.floor(Math.random() * 2147483647) + 1;
-
 // Enqueueing image generation (generating panels and pages, per chapter, and individual regeneration).
 // The whole work and a chapter share one handler because what is sent is the same: a command and a target.
 document.addEventListener('click', (event) => {
@@ -217,7 +213,8 @@ document.addEventListener('click', (event) => {
         if (!instruction || !instruction.trim()) return;
         payload.edit_prompt = instruction.trim();
     } else if (mode === 'reroll') {
-        payload.seed = randomSeed();
+        // No seed is sent: without one the model draws a new picture (go-comic-kit no longer reuses
+        // the previous seed), and some image models refuse seeds outright.
     } else if (!confirm(btn.dataset.confirm || '再生成しますか？')) {
         return;
     }

@@ -17,8 +17,8 @@ type designSheetAPIRequest struct {
 	ModelOverride        string   `json:"model_override,omitempty"`
 	ReferenceURLOverride string   `json:"reference_url_override,omitempty"`
 	VisualCuesOverride   []string `json:"visual_cues_override,omitempty"`
-	// Seed is optional. When unset and exactly one character is given, it falls back automatically to
-	// that character's seed registered in characters.json (see createDesignSheetJSON).
+	// Seed is optional and sent to the model only when given. The seed registered in characters.json
+	// is not used: some image models refuse seeds (gemini-nano-banana-3 answers 400).
 	Seed *int64 `json:"seed,omitempty"`
 }
 
@@ -32,7 +32,6 @@ func (h *Handler) createDesignSheetJSON(w http.ResponseWriter, r *http.Request) 
 	}
 
 	params := designSheetTaskParams(req)
-	params.Seed = h.resolveDesignSheetSeed(params.CharacterIDs, params.Seed)
 
 	task, err := h.newDesignSheetTask(params)
 	if err != nil {
