@@ -6,14 +6,14 @@ require (
 	cloud.google.com/go/firestore v1.29.2
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/go-chi/chi/v5 v5.5.0
-	github.com/shouni/gcp-kit v1.22.2
-	github.com/shouni/genai-kit v1.11.0
+	github.com/shouni/gcp-kit v1.22.3
+	github.com/shouni/genai-kit v1.11.1
 	github.com/shouni/go-character-kit v1.6.1
-	github.com/shouni/go-comic-kit v1.18.0
+	github.com/shouni/go-comic-kit v1.18.1
 	github.com/shouni/go-http-kit v1.13.6
 	github.com/shouni/go-notify v1.6.6
 	github.com/shouni/go-prompt-kit v1.7.3
-	github.com/shouni/go-remote-io v1.14.0
+	github.com/shouni/go-remote-io v1.14.1
 	github.com/shouni/go-serve-kit v1.3.1
 	github.com/shouni/go-utils v1.8.2
 	github.com/shouni/netarmor v1.4.4
