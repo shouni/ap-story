@@ -42,8 +42,8 @@ github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2 h1:aBangftG7EVZoUb69Os
 github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2/go.mod h1:qwXFYgsP6T7XnJtbKlf1HP8AjxZZyzxMmc+Lq5GjlU4=
 github.com/envoyproxy/go-control-plane v0.14.0 h1:hbG2kr4RuFj222B6+7T83thSPqLjwBIfQawTkC++2HA=
 github.com/envoyproxy/go-control-plane v0.14.0/go.mod h1:NcS5X47pLl/hfqxU70yPwL9ZMkUlwlKxtAohpi2wBEU=
-github.com/envoyproxy/go-control-plane/envoy v1.40.0 h1:G4dcl8KE/HVPnZ25BBdvGZWi8JjyeBfQSvm95U5P1Qc=
-github.com/envoyproxy/go-control-plane/envoy v1.40.0/go.mod h1:UZVGjwWu2QV8PkGSlXmqWiSgqCGZe16TgIu4jDl3T5w=
+github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261014170222-9c4befd3c419 h1:DybMDTfb3z9UZasQ2vRKnt7VmhjR7HDaOdflhJt7SDI=
+github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261014170222-9c4befd3c419/go.mod h1:UZVGjwWu2QV8PkGSlXmqWiSgqCGZe16TgIu4jDl3T5w=
 github.com/envoyproxy/go-control-plane/ratelimit v0.1.0 h1:/G9QYbddjL25KvtKTv3an9lx6VBE2cnb8wp1vEGNYGI=
 github.com/envoyproxy/go-control-plane/ratelimit v0.1.0/go.mod h1:Wk+tMFAFbCXaJPzVVHnPgRKdUdwW/KdbRt94AzgRee4=
 github.com/envoyproxy/protoc-gen-validate v1.3.3 h1:MVQghNeW+LZcmXe7SY1V36Z+WFMDjpqGAGacLe2T0ds=
@@ -89,8 +89,8 @@ github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 h1:GFCKgm
 github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10/go.mod h1:t/avpk3KcrXxUnYOhZhMXJlSEyie6gQbtLq5NM3loB8=
 github.com/rivo/uniseg v0.4.7 h1:WUdvkW8uEhrYfLC4ZzdpI2ztxP1I582+49Oc5Mq64VQ=
 github.com/rivo/uniseg v0.4.7/go.mod h1:FN3SvrM+Zdj16jyLfmOkMNblXMcoc8DfTHruCPUcx88=
-github.com/shouni/gcp-kit v1.22.3 h1:Tzo/fqIeKSxxfW5jn4cX1wyuiompVGnpBZ5uKwancno=
-github.com/shouni/gcp-kit v1.22.3/go.mod h1:Q7L8qCj3B2n5oexm8ethIjjScNJHIT/sudpa87H48d4=
+github.com/shouni/gcp-kit v1.22.4 h1:ZfzgJNfT6Z5QQkPOLF0K8YzceEGe6Rj4MGz36sXka+Y=
+github.com/shouni/gcp-kit v1.22.4/go.mod h1:Q7L8qCj3B2n5oexm8ethIjjScNJHIT/sudpa87H48d4=
 github.com/shouni/genai-kit v1.11.1 h1:u5NgYZ8Zbcq+e0bRVggO1Y6m95BglR0rNciNmlp26QE=
 github.com/shouni/genai-kit v1.11.1/go.mod h1:BKeVd+82TxVIsP8rHeracY3cDnntvVSvCHwKgpnOy2c=
 github.com/shouni/go-character-kit v1.6.1 h1:HYsLXeMluAazZGuK4HhPkUoX8wNZGbORKEzpBdu4z+Y=
@@ -103,8 +103,8 @@ github.com/shouni/go-notify v1.6.6 h1:x2f4te+/wHfWGBKT44UWo6i2NcKiem8tt+9dNm2o31
 github.com/shouni/go-notify v1.6.6/go.mod h1:sUdnTLXhEYBhaj1oz79MSzRcXuZcv2YOxwvD6xUTV20=
 github.com/shouni/go-prompt-kit v1.7.3 h1:aec1GbjE8kLKSIYhu5qLjqX0r2QVmMl71jlnnsTIxQ8=
 github.com/shouni/go-prompt-kit v1.7.3/go.mod h1:rgVraeTobkDqvDBlvATWOHbHPK1SdgYBp7zakB3DrDQ=
-github.com/shouni/go-remote-io v1.14.1 h1:N8lwdsQuM3igYRqAac1b2CejBdDGYDap6EhtQb4gUko=
-github.com/shouni/go-remote-io v1.14.1/go.mod h1:GGgssMVc53Xb1L2WsKIDaLZ7zXwYwnG9xR2PJbSu1Ng=
+github.com/shouni/go-remote-io v1.15.0 h1:bLbJuQq7McPWAoObWEm15Qu/H65xVkoqOwYlpLUj/Cg=
+github.com/shouni/go-remote-io v1.15.0/go.mod h1:GGgssMVc53Xb1L2WsKIDaLZ7zXwYwnG9xR2PJbSu1Ng=
 github.com/shouni/go-serve-kit v1.3.1 h1:JZ8P1KyFIJfGbsug0SbA5yglSz2UiuH1/I5tY39lCLk=
 github.com/shouni/go-serve-kit v1.3.1/go.mod h1:Mmy3q40YTCejIKYcKqid+7xfQBkcMz/OtdVo1wPAxlQ=
 github.com/shouni/go-utils v1.8.2 h1:L4c9In0R/0Iqb4BNmPhLHuhW4lD42ESHs7z/9VCBsvA=
@@ -171,7 +171,7 @@ google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972 h1:
 google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972/go.mod h1:T2EZt+uhefg9Jhmovc6NLhtwf6cJnFAk1UDcWG5zS9k=
 google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 h1:+HvG6t+1Owr+0YLuHo6vnpgP1MvAqlpovMQ2QIMKNsg=
 google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972/go.mod h1:OaIUM3+LpYcK2GXM4FTmhWoIq371Owdr+Cc7/BsYHHc=
-google.golang.org/grpc v1.85.0 h1:BPBCfuVRQ1qvBhKDOq9uvQllMvO59rKsYhXpp7Dd8vw=
-google.golang.org/grpc v1.85.0/go.mod h1:0rQrOD58yjal/0EaVbGBANindixsCZNQPDV3VKtaKuQ=
+google.golang.org/grpc v1.86.0 h1:6fjQ2dP70r1tBE0hu+9JwTqJQFM4DtwWP/nh21yt97k=
+google.golang.org/grpc v1.86.0/go.mod h1:f7bX1I6BdLwkqJASE3AYJxCO7OojoaPuneadNRZujxg=
 google.golang.org/protobuf v1.36.12 h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=
 google.golang.org/protobuf v1.36.12/go.mod h1:HTf+CrKn2C3g5S8VImy6tdcUvCska2kB7j23XfzDpco=
