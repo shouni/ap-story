@@ -1,0 +1,106 @@
+{{define "content"}}
+<div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
+    <div>
+        <h1 class="h3 mb-1">{{if .Data.Title}}{{.Data.Title}}{{else}}(無題){{end}}</h1>
+        <div class="text-muted small"><code>{{.Data.JobID}}</code>{{if .Data.UpdatedAt}} · 更新 {{.Data.UpdatedAt}}{{end}}</div>
+        <div class="text-muted small mt-1">
+            <span class="badge text-bg-dark" title="カット表から描いた単独の静止画（ページなし）">キーフレーム</span>
+            <span class="badge text-bg-light border text-secondary">{{len .Data.Cuts}} カット</span>
+            {{if .Data.AspectRatio}}<span class="badge text-bg-light border text-secondary" title="画像の比率">{{.Data.AspectRatio}}</span>{{end}}
+            {{if .Data.StyleMode}}<span class="badge text-bg-secondary opacity-75" title="スタイルモード">{{.Data.StyleMode}}</span>{{end}}
+            {{range .Data.Cast}}<span class="badge text-bg-light border text-secondary" title="登場キャラクター">{{.}}</span> {{end}}
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/jobs?kind=keyframes" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>一覧へ戻る
+        </a>
+        {{if .Data.PendingCuts}}
+        {{if .Data.ImageModels}}
+        <select class="form-select form-select-sm w-auto js-image-model" aria-label="画像モデル"
+                title="カットを描くモデル。最初の生成でこのセットに記録され、以降は既定になります">
+            {{range .Data.ImageModels}}
+            <option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+            {{end}}
+        </select>
+        {{end}}
+        <button class="btn btn-primary btn-sm js-regenerate"
+                data-job-id="{{.Data.JobID}}" data-command="render_comic"
+                data-confirm="未生成の {{.Data.PendingCuts}} カットを描きますか？（1 カットにつき画像 1 枚分の料金です）"
+                type="button" title="未生成のカットだけを描きます">
+            <i class="bi bi-images me-1"></i>未生成の {{.Data.PendingCuts}} カットを描く
+        </button>
+        {{end}}
+        <button class="btn btn-outline-danger btn-sm js-delete-history"
+                data-job-id="{{.Data.JobID}}"
+                type="button">
+            <i class="bi bi-trash me-1"></i>削除
+        </button>
+    </div>
+</div>
+
+{{if .Data.Cuts}}
+<div class="row g-3">
+    {{range .Data.Cuts}}
+    <div class="{{$.Data.ColumnClass}}">
+        <article class="card h-100 shadow-sm comic-image-card">
+            {{if .ImageURL}}
+            <a href="{{.ImageURL}}" target="_blank" rel="noopener">
+                <img src="{{.ImageURL}}" class="card-img-top" alt="{{if .CutID}}{{.CutID}}{{else}}{{.PanelID}}{{end}}" loading="lazy">
+            </a>
+            {{else}}
+            <div class="ratio {{$.Data.RatioClass}} card-img-top">
+                <div class="d-flex align-items-center justify-content-center text-muted">
+                    <i class="bi bi-hourglass-split me-1"></i>未生成
+                </div>
+            </div>
+            {{end}}
+            <div class="card-body py-2">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <div class="d-flex flex-wrap gap-1 align-items-center">
+                        {{if .CutID}}<span class="badge text-bg-dark" title="カット ID">{{.CutID}}</span>{{end}}
+                        {{if .Shot}}<span class="badge text-bg-light border text-secondary" title="構図">{{.Shot}}</span>{{end}}
+                    </div>
+                    <div class="btn-group btn-group-sm flex-shrink-0">
+                        <button class="btn btn-outline-secondary js-regenerate"
+                                data-job-id="{{$.Data.JobID}}" data-command="regenerate_panel"
+                                data-target="{{.PanelID}}" data-mode="reroll"
+                                type="button" title="シードを変えて作り直す">
+                            <i class="bi bi-shuffle"></i>
+                        </button>
+                        {{if .ImageURL}}
+                        <button class="btn btn-outline-secondary js-regenerate"
+                                data-job-id="{{$.Data.JobID}}" data-command="regenerate_panel"
+                                data-target="{{.PanelID}}" data-mode="edit"
+                                type="button" title="指示して直す（構図は保つ）">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        {{end}}
+                    </div>
+                </div>
+                {{if .VisualAnchor}}<p class="small mb-1">{{.VisualAnchor}}</p>{{end}}
+                {{if .Setting}}<div class="small text-muted mb-1"><i class="bi bi-geo-alt me-1"></i>{{.Setting}}</div>{{end}}
+                {{if .Characters}}
+                <ul class="list-unstyled small text-muted mb-0">
+                    {{range .Characters}}
+                    <li>
+                        <span class="badge text-bg-light border text-secondary">{{.CharacterID}}</span>
+                        {{- if .Prominence}} <span title="扱い">{{.Prominence}}</span>{{end}}
+                        {{- with .Action}} · {{.}}{{end}}
+                        {{- with .Emotion}} · {{.}}{{end}}
+                        {{- with .Position}} · {{.}}{{end}}
+                    </li>
+                    {{end}}
+                </ul>
+                {{end}}
+            </div>
+        </article>
+    </div>
+    {{end}}
+</div>
+{{else}}
+<div class="alert alert-light border text-center py-4">
+    <p class="mb-0">カットがありません。</p>
+</div>
+{{end}}
+{{end}}

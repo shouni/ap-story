@@ -75,6 +75,7 @@ A caller (a downstream video pipeline) that already has its cut list asks for on
 - **The prompt is a branch, not a mode** (`prompts.BuildPanel` on `PanelPromptData.Purpose`): a full-bleed cinematic still with no border, gutters, screentone framing, captions, signage or letters. The identity rules and `[Subject N]` numbering are the panel's. `keyframeNegative` drops a word the style suffix asks for (manga_mono's screentone). Panel *edits* (`edit_prompt`) branch the same way: `PanelPrompt` implements the kit's optional `ports.PanelEditPrompter`, and `BuildPanelEditFor` edits a keyframe as a full-bleed still (keyframe system prompt and negative) while a comic panel's edit stays byte-identical to `BuildPanelEdit`.
 - **Commands that need a script or pages are refused at the web edge** (`commandFitsTheWork`: `regenerate_page`, `regenerate_chapter_script`; `duplicate_comic` from a keyframe source): the kit refuses them too, but only after a queued job, a failed record and a notice.
 - **A separate listing** (`kind: "keyframes"`, `GET /jobs?kind=keyframes`): the rows mean stills for a video, not pages to read. The same composite index serves it.
+- **Its own detail page, at the same URL** (`keyframes_detail.html`, chosen in `Job` on `state.IsKeyframes()`): one card per cut with what was asked of it, sized by the set's ratio (`cutLayout`). It used to be the comic page with five `if .Data.Keyframes` branches, which still showed chapter cards and none of the cut text.
 
 ### A script the caller wrote (`compose_comic_script`)
 

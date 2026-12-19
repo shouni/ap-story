@@ -167,6 +167,10 @@ func (h *Handler) Job(w http.ResponseWriter, r *http.Request) {
 		h.render(w, r, code, "history_pending.html", "処理中または未存在", historyPendingData{JobID: jobID})
 		return
 	}
+	if state.IsKeyframes() {
+		h.render(w, r, http.StatusOK, "keyframes_detail.html", state.Title, h.buildKeyframesDetailData(jobID, state))
+		return
+	}
 	h.render(w, r, http.StatusOK, "history_detail.html", state.Title, h.buildDetailData(jobID, state))
 }
 
