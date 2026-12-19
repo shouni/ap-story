@@ -182,7 +182,11 @@ func TestKeyframeListingAndDetailRender(t *testing.T) {
 		states: map[string]*kitcomic.MangaState{keyframeJobID: {
 			ID: keyframeJobID, Title: "Night drive", Purpose: kitcomic.PurposeKeyframes, AspectRatio: "16:9",
 			Chapters: []kitcomic.Chapter{{ID: "ch01", Title: "Night drive", PanelIDs: []string{"ch01-p01"}}},
-			Panels:   []kitcomic.Panel{{ID: "ch01-p01", ChapterID: "ch01", SourceID: "cut-07", Shot: "wide"}},
+			Panels: []kitcomic.Panel{{
+				ID: "ch01-p01", ChapterID: "ch01", SourceID: "cut-07", Shot: "wide",
+				Setting: "Highway at night", VisualAnchor: "Headlights trail across a wet road",
+				Characters: []kitcomic.PanelCharacter{{CharacterID: "zundamon", Action: "looks out the window"}},
+			}},
 		}},
 	}
 	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, repo)
@@ -196,10 +200,15 @@ func TestKeyframeListingAndDetailRender(t *testing.T) {
 	rec = httptest.NewRecorder()
 	h.Job(rec, httptestRequestWithURLParam(t, http.MethodGet, "/jobs/"+keyframeJobID, "", "jobID", keyframeJobID))
 	body := rec.Body.String()
-	if rec.Code != http.StatusOK || !strings.Contains(body, "cut-07") {
-		t.Fatalf("detail status = %d; want the cut ID shown", rec.Code)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("detail status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	for _, hidden := range []string{"js-duplicate", "regenerate_chapter_script", "#tab-script", "ページを合成"} {
+	for _, shown := range []string{"cut-07", "Highway at night", "Headlights trail across a wet road", "looks out the window", "col-12 col-lg-6", "未生成の 1 カットを描く"} {
+		if !strings.Contains(body, shown) {
+			t.Errorf("the keyframe detail page does not show %q", shown)
+		}
+	}
+	for _, hidden := range []string{"js-duplicate", "regenerate_chapter_script", "#tab-script", "ページを合成", "章とパネル"} {
 		if strings.Contains(body, hidden) {
 			t.Errorf("the keyframe detail page offers %q, which a keyframe set cannot run", hidden)
 		}
@@ -216,5 +225,25 @@ func TestComicOptionsListTheKeyframeChoices(t *testing.T) {
 	}
 	if resp.MaxKeyframeCuts != domain.MaxKeyframeCuts || len(resp.KeyframeAspectRatios) == 0 || resp.KeyframeAspectRatios[0] != domain.DefaultKeyframeAspectRatio {
 		t.Errorf("keyframe options = %v / %d, want the ratios (default first) and the cap", resp.KeyframeAspectRatios, resp.MaxKeyframeCuts)
+	}
+}
+
+func TestCutLayoutFollowsTheRatio(t *testing.T) {
+	t.Parallel()
+	for ratio, want := range map[string]string{
+		"16:9": "ratio-16x9",
+		"":     "ratio-16x9",
+		"9:16": "ratio-9x16",
+		"3:4":  "ratio-3x4",
+		"1:1":  "ratio-1x1",
+	} {
+		if _, got := cutLayout(ratio); got != want {
+			t.Errorf("cutLayout(%q) ratio class = %q, want %q", ratio, got, want)
+		}
+	}
+	wide, _ := cutLayout("16:9")
+	tall, _ := cutLayout("9:16")
+	if wide == tall {
+		t.Errorf("landscape and vertical sets share the column class %q", wide)
 	}
 }
