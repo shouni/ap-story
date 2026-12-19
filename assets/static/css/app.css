@@ -125,6 +125,10 @@ footer hr {
     background-color: #f4f6f2;
 }
 
+/* Vertical keyframe placeholders; Bootstrap ships only the landscape ratios. */
+.ratio-9x16 { --bs-aspect-ratio: 177.7778%; }
+.ratio-3x4 { --bs-aspect-ratio: 133.3333%; }
+
 .panel-dialogues {
     font-size: 0.85rem;
     max-height: 8rem;

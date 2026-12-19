@@ -10,9 +10,7 @@ import (
 
 // detailPanel is the display data of one panel on the detail page.
 type detailPanel struct {
-	ID string
-	// SourceID is the caller's cut ID of a keyframe (empty for a comic panel).
-	SourceID  string
+	ID        string
 	Shot      string
 	ImageURL  string
 	Dialogues []string
@@ -56,10 +54,7 @@ type historyDetailData struct {
 	AspectRatio string
 	Cast        []string
 	// OtherLang is the language a copy of this work would be lettered in.
-	OtherLang string
-	// Keyframes says the job is a set of keyframes (compose_keyframes): no pages, no script to
-	// regenerate or proofread, no language edition. The page hides those actions.
-	Keyframes    bool
+	OtherLang    string
 	Chapters     []detailChapter
 	Pages        []detailPage
 	DesignSheets []detailDesignSheet
@@ -95,7 +90,6 @@ func (h *Handler) buildDetailData(jobID string, state *kitcomic.MangaState) hist
 		OtherLang:   domain.LangEnglish,
 		AspectRatio: state.AspectRatio,
 		Cast:        state.Cast,
-		Keyframes:   state.IsKeyframes(),
 	}
 	if state.Lang == domain.LangEnglish {
 		data.Lang, data.OtherLang = domain.LangEnglish, domain.LangJapanese
@@ -106,7 +100,7 @@ func (h *Handler) buildDetailData(jobID string, state *kitcomic.MangaState) hist
 
 	panelsByChapter := make(map[string][]detailPanel, len(state.Chapters))
 	for _, p := range state.Panels {
-		dp := detailPanel{ID: p.ID, SourceID: p.SourceID, Shot: p.Shot}
+		dp := detailPanel{ID: p.ID, Shot: p.Shot}
 		if p.Generation != nil {
 			dp.ImageURL = h.comicImageWebPath(jobID, p.Generation.ImageURL)
 		}
