@@ -94,7 +94,11 @@ type fakeJobStatusStore struct {
 	onSave func()
 }
 
-func (f *fakeJobStatusStore) Save(_ context.Context, _ string, status domain.JobStatus) error {
+func (f *fakeJobStatusStore) Save(ctx context.Context, _ string, status domain.JobStatus) error {
+	// As a real store would: a cancelled context saves nothing.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	f.saved = append(f.saved, status)
 	if f.onSave != nil {
 		f.onSave()
