@@ -90,7 +90,7 @@ PIPELINE_TIMEOUT  <  TASK_DISPATCH_DEADLINE  <=  Cloud Run の timeout
 | `CHARACTERS_JSON_PATH` | go-character-kit の `characters.json`（GCS またはローカル）。未設定なら go-character-kit 埋め込みの既定キャラクター定義を使います。起動時に読み（読めない・壊れているときは起動しません）、以降は `CHARACTERS_RELOAD_INTERVAL` ごとに読み直すので、キャラクターや補助の設定画の追加は再起動なしで反映されます。 |
 | `CHARACTERS_RELOAD_INTERVAL` | `CHARACTERS_JSON_PATH` を読み直す間隔 (Default: `5m`)。`0` で読み直しません（反映は再起動から）。負数は起動時エラー。読み直しで読めない・壊れているときは、最後に読めた定義を使い続けて警告をログに出します。web と worker は別々に読み直すため、最大でこの間隔だけ食い違うことがあります。 |
 | `IMAGE_ASPECT_RATIO` | コマ・ページ・デザインシート共通の比率（`1:1` / `3:4` / `9:16` / `16:9`）。未設定なら `3:4`。漫画が自分の `aspect_ratio` を指定した場合はそちらを使い、作品に記録します。 |
-| `PANEL_IMAGE_SIZE` / `PAGE_IMAGE_SIZE` | 生成画像の解像度（`1K` / `2K`）。未設定ならコマ `1K`、ページ・シート `2K`。 |
+| `PANEL_IMAGE_SIZE` / `PAGE_IMAGE_SIZE` | 生成画像の解像度（`1K` / `2K`）。未設定ならコマ `1K`、ページ・シート・キーフレーム `2K`（キーフレームは `PAGE_IMAGE_SIZE` に従う）。 |
 | `MAX_CHAPTERS` / `MAX_PANELS_PER_CHAPTER` / `MAX_PANELS_PER_PAGE` | 章数・章あたりのコマ数・ページあたりのコマ数の上限。未設定なら go-comic-kit の既定。front matter で `max_chapters` / `max_panels` / `max_panels_per_page` を宣言した台本モードは、自分の値を使います（`song_story` は 8 コマまでの 1 ページなので、後ろの 2 つに 8 を宣言しています）。 |
 | `MAX_CONCURRENCY` | 一括生成の並列数（既定 `1` = 逐次）。 |
 | `RATE_INTERVAL` | AI 呼び出しの発射間隔の下限 (Default: `10s`、`0` で無制限)。**スループット上限は `MAX_CONCURRENCY` ではなく 1/`RATE_INTERVAL` で決まります。** `compose_comic` は既定値で最大 84 回の AI 呼び出しになり、`10s` でも下限 14 分なので、上げるときは上の 3 段に収まるかを先に確認してください。 |
