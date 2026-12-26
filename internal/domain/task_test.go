@@ -104,6 +104,11 @@ func TestTaskNameIsDeterministicAndTargetsAreDistinct(t *testing.T) {
 			"job-1-generate_design_sheet-sora_riku-t1785492000",
 		},
 		{
+			"a look's separator is not allowed in a task name",
+			Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"sora@winter"}, CreatedAt: submittedAt},
+			"job-1-generate_design_sheet-sora_winter-t1785492000",
+		},
+		{
 			"panel includes panel id",
 			Task{Command: TaskCommandRegeneratePanel, JobID: "job-1", PanelID: "ch01-p03", CreatedAt: submittedAt},
 			"job-1-regenerate_panel-ch01-p03-t1785492000",
