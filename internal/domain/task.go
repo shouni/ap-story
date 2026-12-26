@@ -320,6 +320,10 @@ func validateReferenceURLOverride(url string) error {
 	return nil
 }
 
+// taskNameUnsafe matches what a Cloud Tasks task name may not contain. Two targets that become the
+// same after the replacement still differ by job ID.
+var taskNameUnsafe = regexp.MustCompile(`[^A-Za-z0-9_-]`)
+
 // TaskName returns the Cloud Tasks task name (the deduplication key for enqueues).
 // Commands that redo work include the enqueue time in the name, so deduplication applies only to
 // "an enqueue of the same job, command and target arriving in the same second", i.e. only duplicates
@@ -335,6 +339,7 @@ func validateReferenceURLOverride(url string) error {
 // Job IDs are alphanumerics and hyphens only (checked by ValidateJobID), and ChapterID/PanelID are
 // minted by the system as "ch01" / "ch01-p03", so they satisfy the Cloud Tasks task-name
 // character constraint (alphanumerics, hyphens, underscores) without further sanitising.
+// Character IDs do not: a look is addressed as "id@look" (see taskNameUnsafe).
 func (t Task) TaskName() string {
 	parts := []string{t.JobID, string(t.Command)}
 	if target := t.taskTarget(); target != "" {
@@ -361,7 +366,7 @@ func (t Task) taskTarget() string {
 	case TaskCommandRegenerateChapterScript:
 		return t.ChapterID
 	case TaskCommandGenerateDesignSheet:
-		return strings.Join(t.CharacterIDs, "_")
+		return taskNameUnsafe.ReplaceAllString(strings.Join(t.CharacterIDs, "_"), "_")
 	case TaskCommandRegeneratePanel:
 		return t.PanelID
 	case TaskCommandRegeneratePage:
