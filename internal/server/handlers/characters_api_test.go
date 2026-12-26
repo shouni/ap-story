@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	characterkit "github.com/shouni/go-character-kit/character"
@@ -109,6 +110,39 @@ func TestGetCharacterDetailReturnsSheets(t *testing.T) {
 	}
 	if _, ok := resp.Sheets["outfit"]; ok {
 		t.Errorf("sheets has outfit, want it absent: %v", resp.Sheets)
+	}
+}
+
+// TestGetCharacterDetailReturnsLooks pins that the JSON detail lists the looks by name, each with the ID a
+// request names, and leaves the image out for a look that has none.
+func TestGetCharacterDetailReturnsLooks(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, &fakeComicRepository{})
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/riku", "", "characterID", "riku")
+	req.Header.Set("Accept", "application/json")
+	rec := httptest.NewRecorder()
+
+	h.Character(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	var resp characterDetailResponse
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+	want := []characterLookResponse{
+		{ID: "riku@stage", AddCues: []string{"stage outfit"}},
+		{
+			ID:           "riku@winter",
+			ReferenceURL: "gs://test-bucket/character-reference/riku/looks/winter.jpg",
+			DropCues:     []string{"black hair"},
+			AddCues:      []string{"long coat"},
+		},
+	}
+	if !reflect.DeepEqual(resp.Looks, want) {
+		t.Errorf("looks = %+v, want %+v", resp.Looks, want)
 	}
 }
 

@@ -72,6 +72,12 @@ type characterLookImage struct {
 	AddCues  []string
 }
 
+// characterLookID returns the ID that names a character wearing a look, in the form
+// go-character-kit's GetCharacter resolves.
+func characterLookID(characterID, look string) string {
+	return characterID + "@" + look
+}
+
 // buildCharacterLooks lists the character's looks by name. The roster is the only record of which
 // image a look uses; the generation history does not say which sheet was adopted.
 func (h *Handler) buildCharacterLooks(char *characterkit.Character) []characterLookImage {
@@ -83,9 +89,8 @@ func (h *Handler) buildCharacterLooks(char *characterkit.Character) []characterL
 		if url == "" {
 			url = h.characterImageWebPath(uri)
 		}
-		// "id@look" is the form go-character-kit's GetCharacter resolves.
 		looks = append(looks, characterLookImage{
-			ID:       char.ID + "@" + name,
+			ID:       characterLookID(char.ID, name),
 			Name:     name,
 			ImageURL: url,
 			DropCues: look.DropCues,
