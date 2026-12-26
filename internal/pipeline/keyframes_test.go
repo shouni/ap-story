@@ -110,6 +110,33 @@ func TestRunnerComposeKeyframesEndToEnd(t *testing.T) {
 	}
 }
 
+// With the sizes unset the kit fills in its defaults, and it draws a keyframe as a panel: the
+// size sent must still be the page's 2K, for the whole set and for one redrawn cut. A comic's
+// panel keeps passing the empty value on.
+func TestKeyframeSizeWithoutAConfiguredSize(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		purpose string
+		layout  ImageLayout
+		want    string
+	}{
+		"keyframe, unset":      {purpose: comic.PurposeKeyframes, want: "2K"},
+		"keyframe, configured": {purpose: comic.PurposeKeyframes, layout: ImageLayout{PageImageSize: "1K"}, want: "1K"},
+		"comic, unset":         {want: ""},
+		"comic, configured":    {layout: ImageLayout{PanelImageSize: "1K", PageImageSize: "2K"}, want: "1K"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pc := &Context{State: State{Manga: &comic.MangaState{Purpose: tt.purpose}}, Services: Services{Layout: tt.layout}}
+			if got := pc.panelImageSize(); got != tt.want {
+				t.Errorf("panelImageSize() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 // A redelivery must not import the list again over panels that are already drawn.
 func TestRunnerComposeKeyframesRedeliveryKeepsDrawnPanels(t *testing.T) {
 	t.Parallel()
