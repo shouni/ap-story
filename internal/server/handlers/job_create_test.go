@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -312,5 +313,41 @@ func TestQueuedRecordKeepsTheWorksHeadline(t *testing.T) {
 		if got != want {
 			t.Errorf("%s: queued record = %+v\nwant %+v", command, got, want)
 		}
+	}
+}
+
+// A task the queue refused must not stay queued: no worker will ever change it, so it would look
+// in progress forever. The work's headline stays, and a caller that went away does not stop the
+// record.
+func TestFailedEnqueueIsRecordedAsFailed(t *testing.T) {
+	t.Parallel()
+
+	const jobID = "c-20261206-030000-000000000001"
+	var prev domain.JobStatus
+	prev.JobID = jobID
+	prev.State = domain.JobStateSucceeded
+	prev.Title = "夜明けのデプロイ"
+	prev.QueuedAt = time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)
+	prev.Kind = domain.JobKindComic
+	prev.PanelCount = 12
+
+	status := &fakeJobStatusStore{saved: []domain.JobStatus{prev}}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// The caller goes away while the task is being enqueued.
+	h := newTestHandlerWithJobStatus(t, &fakeTaskQueue{err: errors.New("refused"), onEnqueue: cancel}, status)
+	req := httptest.NewRequest(http.MethodPost, "/jobs/"+jobID+"/regenerate", nil).WithContext(ctx)
+
+	if err := h.enqueue(req, domain.Task{JobID: jobID, Command: domain.TaskCommandRenderComic}); err == nil {
+		t.Fatal("enqueue() = nil, want the queue's error")
+	}
+
+	got := status.saved[len(status.saved)-1]
+	want := prev
+	want.Command = string(domain.TaskCommandRenderComic)
+	want.State = domain.JobStateFailed
+	want.Error = "refused"
+	if got != want {
+		t.Errorf("record = %+v\nwant %+v", got, want)
 	}
 }

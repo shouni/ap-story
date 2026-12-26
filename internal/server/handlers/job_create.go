@@ -295,10 +295,7 @@ func (h *Handler) createComicJSON(w http.ResponseWriter, r *http.Request) {
 
 // enqueueAndRespond enqueues the Task and, on success, returns 202 Accepted with the jobID.
 func (h *Handler) enqueueAndRespond(w http.ResponseWriter, r *http.Request, task domain.Task) {
-	// Write the status first. The worker reads the status before the delivered task, so in the reverse order
-	// it would read the previous succeeded and the enqueue would be silently dropped (see recordQueuedStatus).
-	h.recordQueuedStatus(r, task)
-	if err := h.taskQueue.Enqueue(r.Context(), task); err != nil {
+	if err := h.enqueue(r, task); err != nil {
 		respond.ServerErrorJSON(w, r, http.StatusInternalServerError, err, "failed to enqueue task", "job_id", task.JobID, "command", task.Command)
 		return
 	}
