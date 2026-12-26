@@ -3,6 +3,8 @@
 package pipeline
 
 import (
+	"cmp"
+
 	"github.com/shouni/go-comic-kit/comic"
 	"github.com/shouni/go-comic-kit/ports"
 	"github.com/shouni/go-remote-io/remoteio"
@@ -178,9 +180,12 @@ type Context struct {
 
 // panelImageSize returns the resolution panels of this work are drawn at. A keyframe is a
 // finished image on its own, not a part composited into a page, so it is drawn at the page size.
+//
+// The kit draws a keyframe through its panel operation, so an empty size would fall back to the
+// kit's panel default (1K), not its page default. The page default is therefore named here.
 func (pc *Context) panelImageSize() string {
 	if pc.Manga.IsKeyframes() {
-		return pc.Layout.PageImageSize
+		return cmp.Or(pc.Layout.PageImageSize, ports.ImageSize2K)
 	}
 	return pc.Layout.PanelImageSize
 }
