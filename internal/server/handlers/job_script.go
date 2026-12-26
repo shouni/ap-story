@@ -148,8 +148,7 @@ func (h *Handler) reletterAfterEdit(r *http.Request, jobID string, state *kitcom
 		CreatedAt: time.Now().UTC(),
 		Pages:     pages,
 	}
-	h.recordQueuedStatus(r, task)
-	if err := h.taskQueue.Enqueue(r.Context(), task); err != nil {
+	if err := h.enqueue(r, task); err != nil {
 		slog.ErrorContext(r.Context(), "failed to queue relettering after a script edit", "job_id", jobID, "pages", pages, "error", err)
 		return &relettering{Pages: pages, Error: "再写植ジョブを投入できませんでした（POST /jobs/{jobID}/regenerate で reletter_pages を送り直してください）"}
 	}

@@ -144,9 +144,7 @@ func (h *Handler) createComicForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Write the status first (see recordQueuedStatus).
-	h.recordQueuedStatus(r, task)
-	if err := h.taskQueue.Enqueue(r.Context(), task); err != nil {
+	if err := h.enqueue(r, task); err != nil {
 		slog.Error("failed to enqueue task", "job_id", task.JobID, "command", task.Command, "error", err)
 		formData.ErrorMessage = "ジョブの投入に失敗しました。時間をおいて再度お試しください。"
 		h.render(w, r, http.StatusInternalServerError, "compose.html", "漫画を生成", formData)
