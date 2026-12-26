@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shouni/ap-story/internal/adapters/prompts"
 	"github.com/shouni/ap-story/internal/domain"
 )
 
@@ -64,7 +65,7 @@ func (h *Handler) buildDesignSheetFormData(selected []string) designSheetFormDat
 		}
 	}
 	data.Models = modelOptions(h.imageModels, "")
-	data.StyleModes = modeOptions(h.styleModes, "")
+	data.StyleModes = modeOptions(h.styleModes, "", prompts.ModeDefault)
 	return data
 }
 
@@ -156,7 +157,7 @@ func (h *Handler) createDesignSheetForm(w http.ResponseWriter, r *http.Request) 
 	formData.AspectRatio = aspectRatio
 	formData.Layout = layout
 	formData.StyleMode = styleMode
-	formData.StyleModes = modeOptions(h.styleModes, styleMode)
+	formData.StyleModes = modeOptions(h.styleModes, styleMode, prompts.ModeDefault)
 	formData.ModelOverride = modelOverride
 	formData.ReferenceURLOverride = referenceURLOverride
 	formData.VisualCuesOverride = visualCuesOverrideRaw

@@ -42,7 +42,7 @@ func TestEnqueueComicFormAcceptsValidSubmission(t *testing.T) {
 	q := &fakeTaskQueue{}
 	h := newTestHandler(t, q)
 
-	rec := postComposeForm(t, h, url.Values{"source_text": {"元文章"}, "script_mode": {"default"}})
+	rec := postComposeForm(t, h, url.Values{"source_text": {"元文章"}, "script_mode": {"song_story"}})
 
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusAccepted)

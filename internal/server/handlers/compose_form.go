@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/shouni/ap-story/internal/adapters/prompts"
 	"github.com/shouni/ap-story/internal/domain"
 )
 
@@ -45,8 +46,8 @@ func (h *Handler) buildComposeFormData(req composeComicRequest) composeFormData 
 		ScriptMode:  req.ScriptMode,
 		StyleMode:   req.StyleMode,
 		TextModel:   req.TextModel,
-		ScriptModes: modeOptions(h.scriptModes, req.ScriptMode),
-		StyleModes:  modeOptions(h.styleModes, req.StyleMode),
+		ScriptModes: modeOptions(h.scriptModes, req.ScriptMode, prompts.ScriptModeDefault),
+		StyleModes:  modeOptions(h.styleModes, req.StyleMode, prompts.ModeDefault),
 		TextModels:  modelOptions(h.geminiModels, req.TextModel),
 		Langs: []selectOption{
 			{Value: domain.LangJapanese, Label: "日本語（縦書き・右から左）", Selected: req.Lang != domain.LangEnglish},

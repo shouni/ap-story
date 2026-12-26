@@ -82,7 +82,7 @@ func TestPromptsUseSelectedStyle(t *testing.T) {
 	require.NoError(t, err)
 
 	chars, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}, IsDefault: true},
+		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}},
 	})
 	require.NoError(t, err)
 
@@ -123,7 +123,7 @@ func TestPanelPromptRejectsUnknownStyleMode(t *testing.T) {
 	require.NoError(t, err)
 
 	chars, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}, IsDefault: true},
+		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}},
 	})
 	require.NoError(t, err)
 
@@ -147,13 +147,13 @@ func TestScriptPromptsModeInfosCarryFrontMatter(t *testing.T) {
 
 	var def ModeInfo
 	for _, info := range infos {
-		if info.Name == ModeDefault {
+		if info.Name == ScriptModeDefault {
 			def = info
 		}
 	}
-	require.Equal(t, ModeDefault, def.Name)
+	require.Equal(t, ScriptModeDefault, def.Name)
 	require.NotEmpty(t, def.Direction, "the default mode's front matter has no direction")
-	require.True(t, strings.HasPrefix(def.Label(), ModeDefault))
+	require.True(t, strings.HasPrefix(def.Label(), ScriptModeDefault))
 	require.Contains(t, def.Hint(), "向いている用途")
 }
 
