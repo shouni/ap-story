@@ -43,6 +43,7 @@ func testCharacters(t *testing.T) *characterkit.Characters {
 			// One look with its own reference image, one that has none yet.
 			Looks: map[string]characterkit.Look{
 				"winter": {
+					DropCues:     []string{"black hair"},
 					AddCues:      []string{"long coat"},
 					ReferenceURL: "gs://test-bucket/character-reference/riku/looks/winter.jpg",
 				},

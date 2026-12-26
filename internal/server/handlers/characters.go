@@ -66,6 +66,10 @@ type characterLookImage struct {
 	ID       string
 	Name     string
 	ImageURL string
+	// DropCues / AddCues are the visual cues the look removes from and adds to the character's own,
+	// shown as registered so the page never disagrees with what is sent to the model.
+	DropCues []string
+	AddCues  []string
 }
 
 // buildCharacterLooks lists the character's looks by name. The roster is the only record of which
@@ -73,13 +77,20 @@ type characterLookImage struct {
 func (h *Handler) buildCharacterLooks(char *characterkit.Character) []characterLookImage {
 	looks := make([]characterLookImage, 0, len(char.Looks))
 	for _, name := range slices.Sorted(maps.Keys(char.Looks)) {
-		uri := char.Looks[name].ReferenceURL
+		look := char.Looks[name]
+		uri := look.ReferenceURL
 		url := h.characterReferenceWebPath(uri)
 		if url == "" {
 			url = h.characterImageWebPath(uri)
 		}
 		// "id@look" is the form go-character-kit's GetCharacter resolves.
-		looks = append(looks, characterLookImage{ID: char.ID + "@" + name, Name: name, ImageURL: url})
+		looks = append(looks, characterLookImage{
+			ID:       char.ID + "@" + name,
+			Name:     name,
+			ImageURL: url,
+			DropCues: look.DropCues,
+			AddCues:  look.AddCues,
+		})
 	}
 	return looks
 }

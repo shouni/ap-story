@@ -269,8 +269,8 @@ func TestServeCharacterDetailRendersSheetsByKind(t *testing.T) {
 	}
 }
 
-// TestServeCharacterDetailRendersLooks pins the looks section: each look shows its own image and the ID
-// a request names, a look without an image reads as unregistered, and every ID shown resolves in the roster.
+// TestServeCharacterDetailRendersLooks pins the looks section: each look shows its own image, the ID
+// a request names and the cues it drops and adds, a look without an image reads as unregistered, and every ID shown resolves in the roster.
 func TestServeCharacterDetailRendersLooks(t *testing.T) {
 	t.Parallel()
 
@@ -287,6 +287,7 @@ func TestServeCharacterDetailRendersLooks(t *testing.T) {
 	for _, want := range []string{
 		"作品ごとの姿",
 		`id="look-winter"`, "/characters/reference/riku/looks/winter.jpg", "riku@winter",
+		"外す特徴", "<li>black hair</li>", "足す特徴", "<li>long coat</li>",
 		`id="look-stage"`, "参照画像は未登録", "riku@stage",
 	} {
 		if !strings.Contains(body, want) {
