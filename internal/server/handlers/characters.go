@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"sort"
 
 	"github.com/go-chi/chi/v5"
@@ -57,6 +59,42 @@ func (h *Handler) buildCharacterSheets(char *characterkit.Character) []character
 	return sheets
 }
 
+// characterLookImage is one look (how the character is dressed for a particular work) passed to
+// character_detail.html. ID is what a request names to draw it. ImageURL is empty when the look has
+// no reference image of its own yet.
+type characterLookImage struct {
+	ID       string
+	Name     string
+	ImageURL string
+	// DropCues / AddCues are the visual cues the look removes from and adds to the character's own,
+	// shown as registered so the page never disagrees with what is sent to the model.
+	DropCues []string
+	AddCues  []string
+}
+
+// buildCharacterLooks lists the character's looks by name. The roster is the only record of which
+// image a look uses; the generation history does not say which sheet was adopted.
+func (h *Handler) buildCharacterLooks(char *characterkit.Character) []characterLookImage {
+	looks := make([]characterLookImage, 0, len(char.Looks))
+	for _, name := range slices.Sorted(maps.Keys(char.Looks)) {
+		look := char.Looks[name]
+		uri := look.ReferenceURL
+		url := h.characterReferenceWebPath(uri)
+		if url == "" {
+			url = h.characterImageWebPath(uri)
+		}
+		// "id@look" is the form go-character-kit's GetCharacter resolves.
+		looks = append(looks, characterLookImage{
+			ID:       char.ID + "@" + name,
+			Name:     name,
+			ImageURL: url,
+			DropCues: look.DropCues,
+			AddCues:  look.AddCues,
+		})
+	}
+	return looks
+}
+
 // referenceAspectOrder is the display order of aspect ratios in character_detail.html.
 // 3:4 comes first because panels and pages are generated at that ratio (go-comic-kit's
 // layout.PanelAspectRatio / PageAspectRatio). A reference image with the same ratio as the target is
@@ -93,6 +131,8 @@ type characterDetailData struct {
 	// References are the master reference images (the default + per aspect ratio). They are the "reference"
 	// look used as generation input, managed separately from the AI-generated design-sheet history.
 	References []characterReferenceImage
+	// Looks are the ways the character is dressed for particular works. The section is hidden when there are none.
+	Looks []characterLookImage
 	// Sheets are the supplementary design sheets (expressions, a separate costume, props), one slot per kind.
 	// They are attached next to the reference when a cut needs that aspect, so they are shown apart from
 	// both the reference and the history.

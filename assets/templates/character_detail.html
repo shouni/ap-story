@@ -38,6 +38,53 @@
     {{end}}
 </section>
 
+{{if .Data.Looks}}
+<section class="mb-5">
+    <h2 class="h5 mb-1"><i class="bi bi-person-badge me-2"></i>作品ごとの姿</h2>
+    <p class="text-muted small mb-3">作品に合わせて服や小物を変えた姿です。生成のときにキャラクター ID の代わりに下の ID を指定すると、この姿で描きます。</p>
+    <div class="row g-3">
+        {{range .Data.Looks}}
+        <div class="col-12" id="look-{{.Name}}">
+            <article class="card shadow-sm">
+                <div class="row g-0">
+                    <div class="col-12 col-sm-4 col-lg-3">
+                        {{if .ImageURL}}
+                        <a href="{{.ImageURL}}" target="_blank" rel="noopener">
+                            <img src="{{.ImageURL}}" class="img-fluid rounded" alt="{{.Name}}" loading="lazy">
+                        </a>
+                        {{else}}
+                        <div class="bg-light rounded h-100 d-flex align-items-center justify-content-center text-muted py-4">
+                            <span class="small"><i class="bi bi-dash-circle me-1"></i>参照画像は未登録</span>
+                        </div>
+                        {{end}}
+                    </div>
+                    <div class="col-12 col-sm-8 col-lg-9">
+                        <div class="card-body py-2">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="badge text-bg-light border text-secondary">{{.Name}}</span>
+                                <code class="small user-select-all">{{.ID}}</code>
+                            </div>
+                            {{if .DropCues}}
+                            <h3 class="small fw-bold mb-1">外す特徴</h3>
+                            <ul class="small text-muted mb-2 ps-3">
+                                {{range .DropCues}}<li>{{.}}</li>{{end}}
+                            </ul>
+                            {{end}}
+                            {{if .AddCues}}
+                            <h3 class="small fw-bold mb-1">足す特徴</h3>
+                            <ul class="small text-muted mb-0 ps-3">
+                                {{range .AddCues}}<li>{{.}}</li>{{end}}
+                            </ul>
+                            {{end}}
+                        </div>
+                    </div>
+                </div>
+            </article>
+        </div>
+        {{end}}
+    </div>
+</section>
+{{end}}
 <section class="mb-5">
     <h2 class="h5 mb-1"><i class="bi bi-grid-3x3-gap me-2"></i>補助の設定画</h2>
     <p class="text-muted small mb-3">マスター参照画像に足して渡す、要素ごとの設定画です。カットに必要な要素だけを選んで使います。</p>

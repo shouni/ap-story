@@ -267,6 +267,7 @@ func (h *Handler) Character(w http.ResponseWriter, r *http.Request) {
 		CharacterID: characterID,
 		Name:        char.Name,
 		References:  h.buildCharacterReferences(char.ReferenceURL, char.ReferenceURLs),
+		Looks:       h.buildCharacterLooks(char),
 		Sheets:      h.buildCharacterSheets(char),
 	}
 
