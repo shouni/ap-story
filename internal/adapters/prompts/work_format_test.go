@@ -20,10 +20,10 @@ func twoPanelPage(t *testing.T, lang string) *ports.PagePromptData {
 		Panels: []comic.Panel{
 			{
 				ID:         "ch01-p01",
-				Characters: []comic.PanelCharacter{{CharacterID: "zundamon", Prominence: comic.ProminencePrimary}},
+				Characters: []comic.PanelCharacter{{CharacterID: "sora", Prominence: comic.ProminencePrimary}},
 				Dialogues: []comic.DialogueLine{
-					{SpeakerID: "zundamon", Text: "It still burns."},
-					{SpeakerID: "metan", Text: "Then keep it."},
+					{SpeakerID: "sora", Text: "It still burns."},
+					{SpeakerID: "riku", Text: "Then keep it."},
 				},
 			},
 			{ID: "ch01-p02"},
@@ -170,10 +170,10 @@ func sheetCharacters(t *testing.T) *comic.Characters {
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
 		{
-			ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png",
-			VisualCues: []string{"green hair", "soft smooth gradients"},
+			ID: "sora", Name: "ソラ", ReferenceURL: "gs://b/sora.png",
+			VisualCues: []string{"light brown hair", "soft smooth gradients"},
 		},
-		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/metan.png", VisualCues: []string{"purple hair"}},
+		{ID: "riku", Name: "リク", ReferenceURL: "gs://b/riku.png", VisualCues: []string{"black hair"}},
 	})
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
@@ -186,12 +186,12 @@ func TestPanelPromptExplainsSupplementarySheets(t *testing.T) {
 	_, user, _, err := testPanelPrompt(t).BuildPanel(&ports.PanelPromptData{
 		Panel:      comic.Panel{ID: "ch01-p01", Shot: "close-up"},
 		Characters: sheetCharacters(t),
-		SubjectIDs: []string{"metan", "zundamon"},
+		SubjectIDs: []string{"riku", "sora"},
 		Sheets: []ports.PanelSheetRef{
-			{CharacterID: "zundamon", Kind: characterkit.SheetExpressions, File: 3},
-			{CharacterID: "metan", Kind: characterkit.SheetOutfit, File: 4},
+			{CharacterID: "sora", Kind: characterkit.SheetExpressions, File: 3},
+			{CharacterID: "riku", Kind: characterkit.SheetOutfit, File: 4},
 			{CharacterID: "nobody", Kind: characterkit.SheetOutfit, File: 5},
-			{CharacterID: "metan", Kind: characterkit.SheetParts, File: 6},
+			{CharacterID: "riku", Kind: characterkit.SheetParts, File: 6},
 		},
 	})
 	if err != nil {
@@ -225,7 +225,7 @@ func TestPanelPromptPutsTheStyleAboveRenderingWordsInTheCues(t *testing.T) {
 		return user
 	}
 
-	with := build("zundamon")
+	with := build("sora")
 	priority, style := strings.Index(with, cuePriority), strings.Index(with, "\nStyle: ")
 	if priority < 0 || style < 0 || priority > style {
 		t.Errorf("the priority line must come after the subjects and before the style:\n%s", with)
@@ -338,7 +338,7 @@ func TestSongStoryPromptKeepsTheLyricsAndNamesNoWork(t *testing.T) {
 	// The mode serves any song: who sings and what happens arrive in the manuscript and the
 	// job's cast, never in the mode.
 	for _, text := range []string{outline, chapter} {
-		for _, name := range []string{"ずんだもん", "めたん", "つむぎ", "zundamon", "metan", "tsumugi"} {
+		for _, name := range []string{"ソラ", "リク", "ナギ", "sora", "riku", "nagi"} {
 			if strings.Contains(text, name) {
 				t.Errorf("the song_story prompt names a character (%s)", name)
 			}

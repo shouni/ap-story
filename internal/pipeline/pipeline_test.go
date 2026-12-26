@@ -394,7 +394,7 @@ func TestRunnerGenerateDesignSheetWithoutExistingJob(t *testing.T) {
 	task := &domain.Task{
 		Command:      domain.TaskCommandGenerateDesignSheet,
 		JobID:        "job-design",
-		CharacterIDs: []string{"zundamon"},
+		CharacterIDs: []string{"sora"},
 	}
 	if err := r.Run(context.Background(), task); err != nil {
 		t.Fatalf("Run failed: %v", err)
@@ -404,7 +404,7 @@ func TestRunnerGenerateDesignSheetWithoutExistingJob(t *testing.T) {
 	}
 	// The state of a standalone generation with no existing comic state is saved in design-jobs/, not comics/
 	savedPath := "gs://test-bucket/design-jobs/job-design/comic_state.json"
-	if !strings.Contains(string(store.files[savedPath]), "zundamon") {
+	if !strings.Contains(string(store.files[savedPath]), "sora") {
 		t.Errorf("saved state does not contain character: %s", store.files[savedPath])
 	}
 	if _, ok := store.files["gs://test-bucket/comics/job-design/comic_state.json"]; ok {
@@ -423,13 +423,13 @@ func TestRunnerGenerateDesignSheetForExistingComicSavesToComics(t *testing.T) {
 	task := &domain.Task{
 		Command:      domain.TaskCommandGenerateDesignSheet,
 		JobID:        "job-comic",
-		CharacterIDs: []string{"zundamon"},
+		CharacterIDs: []string{"sora"},
 	}
 	if err := r.Run(context.Background(), task); err != nil {
 		t.Fatalf("Run failed: %v", err)
 	}
 	// When a comic state exists, comics/ is updated and nothing is saved to design-jobs/
-	if !strings.Contains(string(store.files["gs://test-bucket/comics/job-comic/comic_state.json"]), "zundamon") {
+	if !strings.Contains(string(store.files["gs://test-bucket/comics/job-comic/comic_state.json"]), "sora") {
 		t.Error("comic state was not updated with the design sheet")
 	}
 	if _, ok := store.files["gs://test-bucket/design-jobs/job-comic/comic_state.json"]; ok {

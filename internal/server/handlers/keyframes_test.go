@@ -33,10 +33,10 @@ func TestComposeKeyframesEnqueuesTheCutList(t *testing.T) {
 	rec := postKeyframes(t, h, `{
 		"command": "compose_keyframes",
 		"title": " Night drive ",
-		"character_ids": ["metan"],
+		"character_ids": ["riku"],
 		"cuts": [
 			{"id": " c01 ", "shot": "wide", "setting": "highway", "visual_anchor": "city lights",
-			 "characters": [{"character_id": "metan", "prominence": "primary"}]},
+			 "characters": [{"character_id": "riku", "prominence": "primary"}]},
 			{"id": "c02", "visual_anchor": "empty road"}
 		]
 	}`)
@@ -51,7 +51,7 @@ func TestComposeKeyframesEnqueuesTheCutList(t *testing.T) {
 	if task.AspectRatio != domain.DefaultKeyframeAspectRatio || task.ModelOverride != "image-model" {
 		t.Errorf("ratio / model = %q / %q, want %s / the head of IMAGE_MODELS", task.AspectRatio, task.ModelOverride, domain.DefaultKeyframeAspectRatio)
 	}
-	if task.Title != "Night drive" || len(task.Cuts) != 2 || task.Cuts[0].ID != "c01" || task.Cuts[0].Characters[0].CharacterID != "metan" {
+	if task.Title != "Night drive" || len(task.Cuts) != 2 || task.Cuts[0].ID != "c01" || task.Cuts[0].Characters[0].CharacterID != "riku" {
 		t.Errorf("task = %+v, want the trimmed title and both cuts", task)
 	}
 	if got := rec.Header().Get("Location"); got != "/jobs/"+task.JobID {
@@ -74,7 +74,7 @@ func TestComposeKeyframesRefusesABadCutList(t *testing.T) {
 		"unknown ratio":      `{"command": "compose_keyframes", "aspect_ratio": "2:1", "cuts": [{"id": "a", "visual_anchor": "x"}]}`,
 		"unregistered cast":  `{"command": "compose_keyframes", "character_ids": ["nobody"], "cuts": [{"id": "a", "visual_anchor": "x"}]}`,
 		"unregistered actor": `{"command": "compose_keyframes", "cuts": [{"id": "a", "visual_anchor": "x", "characters": [{"character_id": "nobody"}]}]}`,
-		"actor off the cast": `{"command": "compose_keyframes", "character_ids": ["metan"], "cuts": [{"id": "a", "visual_anchor": "x", "characters": [{"character_id": "zundamon"}]}]}`,
+		"actor off the cast": `{"command": "compose_keyframes", "character_ids": ["riku"], "cuts": [{"id": "a", "visual_anchor": "x", "characters": [{"character_id": "sora"}]}]}`,
 		"unknown style":      `{"command": "compose_keyframes", "style_mode": "nope", "cuts": [{"id": "a", "visual_anchor": "x"}]}`,
 		"unknown model":      `{"command": "compose_keyframes", "image_model": "nope", "cuts": [{"id": "a", "visual_anchor": "x"}]}`,
 	} {
@@ -185,7 +185,7 @@ func TestKeyframeListingAndDetailRender(t *testing.T) {
 			Panels: []kitcomic.Panel{{
 				ID: "ch01-p01", ChapterID: "ch01", SourceID: "cut-07", Shot: "wide",
 				Setting: "Highway at night", VisualAnchor: "Headlights trail across a wet road",
-				Characters: []kitcomic.PanelCharacter{{CharacterID: "zundamon", Action: "looks out the window"}},
+				Characters: []kitcomic.PanelCharacter{{CharacterID: "sora", Action: "looks out the window"}},
 			}},
 		}},
 	}

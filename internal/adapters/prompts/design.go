@@ -47,8 +47,7 @@ const (
 	designLayoutPromptFormat = "Layout: %s"
 
 	// designSystemIntro opens the system instruction. It names no work: the same sheets serve
-	// the comics (Zundamon, Metan, Tsumugi) and the music series' characters (Akari, Hikari), so
-	// a world written in here would be wrong for one of them.
+	// characters from different works, so a world written in here would be wrong for one of them.
 	designSystemIntro = `You are a professional character designer creating official model sheets.
 This sheet is the canonical identity reference that every downstream panel, page, and cover art will rely on, so accuracy and consistency outweigh artistic flair:`
 

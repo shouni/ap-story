@@ -58,14 +58,14 @@ func TestComicOptionsListWhatTheValidatorsAccept(t *testing.T) {
 	}
 	for _, prominence := range opts.Prominences {
 		p := next()
-		p["characters"] = []any{map[string]any{"character_id": "metan", "prominence": prominence}}
+		p["characters"] = []any{map[string]any{"character_id": "riku", "prominence": prominence}}
 		all = append(all, p)
 	}
 	for _, kind := range opts.DialogueKinds {
 		p := next()
 		line := map[string]any{"kind": kind, "text": strings.Repeat("あ", limits.MaxDialogue)}
 		if !slices.Contains(opts.SpeakerlessDialogueKinds, kind) {
-			line["speaker_id"] = "metan"
+			line["speaker_id"] = "riku"
 		}
 		p["dialogues"] = []any{line}
 		all = append(all, p)
@@ -127,8 +127,8 @@ func TestComicOptionsListWhatTheValidatorsAccept(t *testing.T) {
 		"a page too tall":         body("", tooTall),
 		"too many panels":         body("", tooMany...),
 		"an unlisted shot":        body("", unlisted("shot", "extreme-close-up")),
-		"an unlisted prominence":  body("", unlisted("characters", []any{map[string]any{"character_id": "metan", "prominence": "hero"}})),
-		"an unlisted kind":        body("", unlisted("dialogues", []any{map[string]any{"kind": "whisper", "text": "x", "speaker_id": "metan"}})),
+		"an unlisted prominence":  body("", unlisted("characters", []any{map[string]any{"character_id": "riku", "prominence": "hero"}})),
+		"an unlisted kind":        body("", unlisted("dialogues", []any{map[string]any{"kind": "whisper", "text": "x", "speaker_id": "riku"}})),
 		"a missing speaker":       body("", unlisted("dialogues", []any{map[string]any{"kind": speakerNeeded, "text": "x"}})),
 		"a line too long":         body("", unlisted("dialogues", []any{map[string]any{"kind": "narration", "text": strings.Repeat("あ", limits.MaxDialogue+1)}})),
 		"too many lines":          body("", unlisted("dialogues", repeatLines(limits.MaxDialogues+1))),

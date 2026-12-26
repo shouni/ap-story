@@ -23,8 +23,8 @@ const twoTierScript = `[{"title": "After school", "pages": [{"tiers": [
 		"dialogues": [{"kind": "narration", "text": "After school."}]}]},
 	{"height": 2, "panels": [
 		{"id": "b", "width": 3, "visual_anchor": "two friends",
-			"characters": [{"character_id": "metan", "prominence": "primary", "position": "left"}],
-			"dialogues": [{"speaker_id": "metan", "kind": "speech", "text": "Found you!"}]},
+			"characters": [{"character_id": "riku", "prominence": "primary", "position": "left"}],
+			"dialogues": [{"speaker_id": "riku", "kind": "speech", "text": "Found you!"}]},
 		{"id": "c", "width": 2, "shot": "close-up", "visual_anchor": "a face"}
 	]}
 ]}]}]`
@@ -75,7 +75,7 @@ func TestComposeComicScriptRefusesABadScript(t *testing.T) {
 		"unknown kind":         scriptBody("", chapter(`{"tiers": [{"panels": [{"id": "a", "visual_anchor": "x", "dialogues": [{"kind": "song", "text": "la"}]}]}]}`)),
 		"speech, no speaker":   scriptBody("", chapter(`{"tiers": [{"panels": [{"id": "a", "visual_anchor": "x", "dialogues": [{"kind": "speech", "text": "hi"}]}]}]}`)),
 		"unregistered speaker": scriptBody("", chapter(`{"tiers": [{"panels": [{"id": "a", "visual_anchor": "x", "dialogues": [{"speaker_id": "nobody", "text": "hi"}]}]}]}`)),
-		"actor off the cast":   scriptBody(`, "character_ids": ["metan"]`, chapter(`{"tiers": [{"panels": [{"id": "a", "visual_anchor": "x", "characters": [{"character_id": "zundamon"}]}]}]}`)),
+		"actor off the cast":   scriptBody(`, "character_ids": ["riku"]`, chapter(`{"tiers": [{"panels": [{"id": "a", "visual_anchor": "x", "characters": [{"character_id": "sora"}]}]}]}`)),
 		"unknown composition":  scriptBody(`, "page_composition": "collage"`, twoTierScript),
 		"landscape":            scriptBody(`, "aspect_ratio": "16:9"`, twoTierScript),
 		"unknown model":        scriptBody(`, "image_model": "nope"`, twoTierScript),

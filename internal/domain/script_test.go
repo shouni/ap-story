@@ -18,14 +18,14 @@ func testState() *kitcomic.MangaState {
 			{
 				ID: "ch01-p01", ChapterID: "ch01", Page: 1, Shot: "medium",
 				Dialogues: []kitcomic.DialogueLine{
-					{SpeakerID: "zundamon", Text: "元のセリフなのだ", Kind: kitcomic.DialogueKindSpeech},
+					{SpeakerID: "sora", Text: "元のセリフなのだ", Kind: kitcomic.DialogueKindSpeech},
 				},
 				Generation: &kitcomic.GenerationRecord{ImageURL: "gs://b/p01.png", UsedSeed: 42},
 			},
 			{
 				ID: "ch01-p02", ChapterID: "ch01", Page: 1, Shot: "close-up",
 				Dialogues: []kitcomic.DialogueLine{
-					{SpeakerID: "metan", Text: "そうよ", Kind: kitcomic.DialogueKindSpeech},
+					{SpeakerID: "riku", Text: "そうよ", Kind: kitcomic.DialogueKindSpeech},
 				},
 			},
 		},
@@ -70,7 +70,7 @@ func TestApplyToReplacesOnlyTheDialogues(t *testing.T) {
 	draft := NewScriptDraft(state)
 	draft.Panels[0].Dialogues[0].Text = "直したセリフなのだ"
 
-	if err := draft.ApplyTo(state, knownSpeakers("zundamon", "metan")); err != nil {
+	if err := draft.ApplyTo(state, knownSpeakers("sora", "riku")); err != nil {
 		t.Fatalf("ApplyTo() = %v, want nil", err)
 	}
 
@@ -89,7 +89,7 @@ func TestApplyToReplacesOnlyTheDialogues(t *testing.T) {
 func TestApplyToRejectsChangesToThePanelLineup(t *testing.T) {
 	t.Parallel()
 
-	speakers := knownSpeakers("zundamon", "metan")
+	speakers := knownSpeakers("sora", "riku")
 	cases := []struct {
 		name   string
 		mutate func(*ScriptDraft)
@@ -120,7 +120,7 @@ func TestApplyToLeavesTheStateUntouchedWhenAnyPanelIsInvalid(t *testing.T) {
 	draft.Panels[0].Dialogues[0].Text = "1コマ目は正しい"
 	draft.Panels[1].Dialogues[0].Kind = "whisper" // unknown kind
 
-	if err := draft.ApplyTo(state, knownSpeakers("zundamon", "metan")); err == nil {
+	if err := draft.ApplyTo(state, knownSpeakers("sora", "riku")); err == nil {
 		t.Fatal("an invalid kind was accepted")
 	}
 	// A partial apply would leave it "changed even though it failed"
@@ -138,7 +138,7 @@ func TestApplyToRejectsAnUnknownSpeaker(t *testing.T) {
 	draft := NewScriptDraft(state)
 	draft.Panels[0].Dialogues[0].SpeakerID = "dareka"
 
-	err := draft.ApplyTo(state, knownSpeakers("zundamon", "metan"))
+	err := draft.ApplyTo(state, knownSpeakers("sora", "riku"))
 	if err == nil {
 		t.Fatal("an unknown speaker was accepted")
 	}
@@ -150,7 +150,7 @@ func TestApplyToRejectsAnUnknownSpeaker(t *testing.T) {
 func TestApplyToRequiresASpeakerExceptForNarrationAndSFX(t *testing.T) {
 	t.Parallel()
 
-	speakers := knownSpeakers("zundamon", "metan")
+	speakers := knownSpeakers("sora", "riku")
 	cases := []struct {
 		kind    string
 		wantErr bool
@@ -186,10 +186,10 @@ func TestApplyToDropsEmptyLinesSoABubbleCanBeRemoved(t *testing.T) {
 	state := testState()
 	draft := NewScriptDraft(state)
 	draft.Panels[0].Dialogues = append(draft.Panels[0].Dialogues, ScriptDialogue{
-		SpeakerID: "metan", Text: "   ", Kind: kitcomic.DialogueKindSpeech,
+		SpeakerID: "riku", Text: "   ", Kind: kitcomic.DialogueKindSpeech,
 	})
 
-	if err := draft.ApplyTo(state, knownSpeakers("zundamon", "metan")); err != nil {
+	if err := draft.ApplyTo(state, knownSpeakers("sora", "riku")); err != nil {
 		t.Fatalf("ApplyTo() = %v, want nil", err)
 	}
 	if len(state.Panels[0].Dialogues) != 1 {
@@ -204,7 +204,7 @@ func TestApplyToRejectsATextLongEnoughToBreakThePage(t *testing.T) {
 	draft := NewScriptDraft(state)
 	draft.Panels[0].Dialogues[0].Text = strings.Repeat("あ", MaxDialogueRunes+1)
 
-	if err := draft.ApplyTo(state, knownSpeakers("zundamon", "metan")); err == nil {
+	if err := draft.ApplyTo(state, knownSpeakers("sora", "riku")); err == nil {
 		t.Fatal("dialogue over the limit was accepted")
 	}
 }
@@ -218,7 +218,7 @@ func TestApplyToAcceptsTheOverBudgetLinesTheGeneratorAlreadyProduces(t *testing.
 	draft := NewScriptDraft(state)
 	draft.Panels[0].Dialogues[0].Text = strings.Repeat("あ", 30)
 
-	if err := draft.ApplyTo(state, knownSpeakers("zundamon", "metan")); err != nil {
+	if err := draft.ApplyTo(state, knownSpeakers("sora", "riku")); err != nil {
 		t.Fatalf("30-character dialogue was rejected: %v", err)
 	}
 }
@@ -230,11 +230,11 @@ func TestApplyToRejectsMoreBubblesThanAPanelCanHold(t *testing.T) {
 	draft := NewScriptDraft(state)
 	for range MaxDialoguesPerPanel {
 		draft.Panels[0].Dialogues = append(draft.Panels[0].Dialogues, ScriptDialogue{
-			SpeakerID: "metan", Text: "増やす", Kind: kitcomic.DialogueKindSpeech,
+			SpeakerID: "riku", Text: "増やす", Kind: kitcomic.DialogueKindSpeech,
 		})
 	}
 
-	if err := draft.ApplyTo(state, knownSpeakers("zundamon", "metan")); err == nil {
+	if err := draft.ApplyTo(state, knownSpeakers("sora", "riku")); err == nil {
 		t.Fatal("a request over the speech-bubble limit was accepted")
 	}
 }

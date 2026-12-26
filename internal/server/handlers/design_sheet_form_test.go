@@ -21,7 +21,7 @@ func TestDesignSheetFormRendersCharacterList(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"zundamon", "metan", `name="character_ids"`} {
+	for _, want := range []string{"sora", "riku", `name="character_ids"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)
 		}
@@ -61,8 +61,8 @@ func TestEnqueueDesignSheetFormAcceptsSelection(t *testing.T) {
 	h := newTestHandler(t, q)
 
 	values := url.Values{}
-	values.Add("character_ids", "zundamon")
-	values.Add("character_ids", "metan")
+	values.Add("character_ids", "sora")
+	values.Add("character_ids", "riku")
 	values.Set("aspect_ratio", "1:1")
 	rec := postDesignSheetForm(t, h, values)
 
@@ -87,7 +87,7 @@ func TestEnqueueDesignSheetFormAcceptsReferenceOverride(t *testing.T) {
 	h := newTestHandler(t, q)
 
 	values := url.Values{}
-	values.Add("character_ids", "zundamon")
+	values.Add("character_ids", "sora")
 	values.Set("reference_url_override", "https://example.com/ref.png")
 	values.Set("visual_cues_override", "赤いマフラー, 片方だけ髪留め\n新しい帽子")
 	rec := postDesignSheetForm(t, h, values)
@@ -131,7 +131,7 @@ func TestEnqueueDesignSheetFormAcceptsModelOverride(t *testing.T) {
 	h := newTestHandler(t, q)
 
 	values := url.Values{}
-	values.Add("character_ids", "zundamon")
+	values.Add("character_ids", "sora")
 	values.Set("model_override", "image-alt")
 	rec := postDesignSheetForm(t, h, values)
 
@@ -153,7 +153,7 @@ func TestEnqueueDesignSheetRejectsUnknownModelOverride(t *testing.T) {
 		h := newTestHandler(t, q)
 
 		values := url.Values{}
-		values.Add("character_ids", "zundamon")
+		values.Add("character_ids", "sora")
 		values.Set("model_override", "gemini-not-configured")
 		rec := postDesignSheetForm(t, h, values)
 
@@ -169,7 +169,7 @@ func TestEnqueueDesignSheetRejectsUnknownModelOverride(t *testing.T) {
 		q := &fakeTaskQueue{}
 		h := newTestHandler(t, q)
 
-		body := `{"character_ids":["zundamon"],"model_override":"gemini-not-configured"}`
+		body := `{"character_ids":["sora"],"model_override":"gemini-not-configured"}`
 		req := httptest.NewRequest(http.MethodPost, "/jobs", strings.NewReader(body))
 		rec := httptest.NewRecorder()
 		h.createDesignSheetJSON(rec, req)
@@ -192,7 +192,7 @@ func TestEnqueueDesignSheetFormFillsInDefaultModel(t *testing.T) {
 	h := newTestHandler(t, q)
 
 	values := url.Values{}
-	values.Add("character_ids", "zundamon")
+	values.Add("character_ids", "sora")
 	rec := postDesignSheetForm(t, h, values)
 
 	if rec.Code != http.StatusAccepted {
@@ -229,7 +229,7 @@ func TestDesignSheetDefaultsAspectRatio(t *testing.T) {
 		h := newTestHandler(t, q)
 
 		values := url.Values{}
-		values.Add("character_ids", "zundamon")
+		values.Add("character_ids", "sora")
 		if rec := postDesignSheetForm(t, h, values); rec.Code != http.StatusAccepted {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusAccepted)
 		}
@@ -242,7 +242,7 @@ func TestDesignSheetDefaultsAspectRatio(t *testing.T) {
 		q := &fakeTaskQueue{}
 		h := newTestHandler(t, q)
 
-		req := httptest.NewRequest(http.MethodPost, "/jobs", strings.NewReader(`{"character_ids":["zundamon"]}`))
+		req := httptest.NewRequest(http.MethodPost, "/jobs", strings.NewReader(`{"character_ids":["sora"]}`))
 		rec := httptest.NewRecorder()
 		h.createDesignSheetJSON(rec, req)
 

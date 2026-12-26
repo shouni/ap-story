@@ -19,7 +19,7 @@ func panelsState() *kitcomic.MangaState {
 		Panels: []kitcomic.Panel{
 			{
 				ID: "ch01-p01", ChapterID: "ch01", Shot: "wide",
-				Characters: []kitcomic.PanelCharacter{{CharacterID: "metan", Prominence: kitcomic.ProminencePrimary}},
+				Characters: []kitcomic.PanelCharacter{{CharacterID: "riku", Prominence: kitcomic.ProminencePrimary}},
 				Dialogues: []kitcomic.DialogueLine{
 					{Text: "a spoken line", Kind: kitcomic.DialogueKindSpeech},
 					{Text: " second line ", Kind: kitcomic.DialogueKindLyric},
@@ -67,7 +67,7 @@ func TestJobPanelsMapsLyricsToManuscriptLines(t *testing.T) {
 		t.Errorf("image = %q / %q, want the gs:// URI and the redirect path", drawn.ImageURI, drawn.ImageURL)
 	}
 	// The recorded request wins over the work's ratio.
-	if drawn.AspectRatio != "9:16" || drawn.ImageSize != "1K" || drawn.Shot != "wide" || drawn.Characters[0].CharacterID != "metan" {
+	if drawn.AspectRatio != "9:16" || drawn.ImageSize != "1K" || drawn.Shot != "wide" || drawn.Characters[0].CharacterID != "riku" {
 		t.Errorf("panel = %+v", drawn)
 	}
 	// Speech is not a lyric; the sung line is found at line 2, the other nowhere.

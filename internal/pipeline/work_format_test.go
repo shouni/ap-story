@@ -29,7 +29,7 @@ func formatRunner(t *testing.T, store *memStore, outline *fakeOutline, chapter *
 		Layout: ImageLayout{AspectRatio: "3:4"},
 		Formats: fixedFormats{
 			"song_story": {MaxChapters: 1, MaxPanels: 8, MaxPanelsPerPage: 8},
-			"cast_mode":  {Cast: []string{"zundamon", "metan"}},
+			"cast_mode":  {Cast: []string{"sora", "riku"}},
 		},
 	})
 	if err != nil {
@@ -83,7 +83,7 @@ func TestComposeComicFallsBackToTheModeCastAndTheDeploymentRatio(t *testing.T) {
 	if err := r.Run(context.Background(), task); err != nil {
 		t.Fatalf("Run failed: %v", err)
 	}
-	if want := []string{"zundamon", "metan"}; !slices.Equal(outline.lastReq.CharacterIDs, want) {
+	if want := []string{"sora", "riku"}; !slices.Equal(outline.lastReq.CharacterIDs, want) {
 		t.Errorf("cast = %v, want the mode's %v when the Task names none", outline.lastReq.CharacterIDs, want)
 	}
 	if outline.lastReq.AspectRatio != "3:4" {

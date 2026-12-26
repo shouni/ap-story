@@ -32,7 +32,7 @@ func TestListCharactersReturnsAllCharacters(t *testing.T) {
 	if len(items) != 2 {
 		t.Fatalf("items = %v, want 2 entries", items)
 	}
-	if items[0].ID != "zundamon" || items[0].ReferenceURL != "gs://test-bucket/character-reference/zundamon/default.png" {
+	if items[0].ID != "sora" || items[0].ReferenceURL != "gs://test-bucket/character-reference/sora/default.png" {
 		t.Errorf("items[0] = %+v, unexpected", items[0])
 	}
 }
@@ -42,14 +42,14 @@ func TestGetCharacterDetailReturnsReferencesAndHistory(t *testing.T) {
 
 	repo := &fakeComicRepository{
 		characterHistory: map[string][]domain.CharacterDesignHistoryItem{
-			"zundamon": {
-				{JobID: "job-2", ImageURL: "gs://test-bucket/character/zundamon/job-2.png"},
-				{JobID: "job-1", ImageURL: "gs://test-bucket/character/zundamon/job-1.png"},
+			"sora": {
+				{JobID: "job-2", ImageURL: "gs://test-bucket/character/sora/job-2.png"},
+				{JobID: "job-1", ImageURL: "gs://test-bucket/character/sora/job-1.png"},
 			},
 		},
 	}
 	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, repo)
-	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/zundamon", "", "characterID", "zundamon")
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/sora", "", "characterID", "sora")
 	rec := httptest.NewRecorder()
 
 	req.Header.Set("Accept", "application/json")
@@ -62,7 +62,7 @@ func TestGetCharacterDetailReturnsReferencesAndHistory(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
 		t.Fatalf("failed to decode response: %v", err)
 	}
-	if resp.ID != "zundamon" || resp.ReferenceURL != "gs://test-bucket/character-reference/zundamon/default.png" {
+	if resp.ID != "sora" || resp.ReferenceURL != "gs://test-bucket/character-reference/sora/default.png" {
 		t.Errorf("resp = %+v, unexpected reference", resp)
 	}
 	if len(resp.History) != 2 || resp.History[0].JobID != "job-2" {
@@ -91,7 +91,7 @@ func TestGetCharacterDetailReturnsSheets(t *testing.T) {
 	t.Parallel()
 
 	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, &fakeComicRepository{})
-	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/metan", "", "characterID", "metan")
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/riku", "", "characterID", "riku")
 	req.Header.Set("Accept", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -104,7 +104,7 @@ func TestGetCharacterDetailReturnsSheets(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
 		t.Fatalf("failed to decode response: %v", err)
 	}
-	if got := resp.Sheets["expressions"]; got != "gs://test-bucket/character-reference/metan/expressions.png" {
+	if got := resp.Sheets["expressions"]; got != "gs://test-bucket/character-reference/riku/expressions.png" {
 		t.Errorf("sheets[expressions] = %q", got)
 	}
 	if _, ok := resp.Sheets["outfit"]; ok {
@@ -118,7 +118,7 @@ func TestGetCharacterDetailReturnsSheets(t *testing.T) {
 func TestCharacterDetailShowsASheetRegisteredAfterStartup(t *testing.T) {
 	t.Parallel()
 
-	roster := `[{"id":"metan","name":"Metan","visual_cues":["purple hair"]}]`
+	roster := `[{"id":"riku","name":"Riku","visual_cues":["black hair"]}]`
 	live, err := characterkit.LoadLive(t.Context(), func(context.Context) ([]byte, error) { return []byte(roster), nil })
 	if err != nil {
 		t.Fatalf("LoadLive() error = %v", err)
@@ -128,7 +128,7 @@ func TestCharacterDetailShowsASheetRegisteredAfterStartup(t *testing.T) {
 
 	sheets := func() map[string]string {
 		t.Helper()
-		req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/metan", "", "characterID", "metan")
+		req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/riku", "", "characterID", "riku")
 		req.Header.Set("Accept", "application/json")
 		rec := httptest.NewRecorder()
 		h.Character(rec, req)
@@ -145,12 +145,12 @@ func TestCharacterDetailShowsASheetRegisteredAfterStartup(t *testing.T) {
 	if got := sheets(); len(got) != 0 {
 		t.Fatalf("sheets before the edit = %v, want none", got)
 	}
-	roster = `[{"id":"metan","name":"Metan","visual_cues":["purple hair"],` +
-		`"sheets":{"outfit":"gs://test-bucket/character-reference/metan/outfit.png"}}]`
+	roster = `[{"id":"riku","name":"Riku","visual_cues":["black hair"],` +
+		`"sheets":{"outfit":"gs://test-bucket/character-reference/riku/outfit.png"}}]`
 	if changed, err := live.Reload(t.Context()); err != nil || !changed {
 		t.Fatalf("Reload() = (%v, %v), want (true, nil)", changed, err)
 	}
-	if got := sheets()["outfit"]; got != "gs://test-bucket/character-reference/metan/outfit.png" {
+	if got := sheets()["outfit"]; got != "gs://test-bucket/character-reference/riku/outfit.png" {
 		t.Errorf("sheets[outfit] after the reload = %q", got)
 	}
 }

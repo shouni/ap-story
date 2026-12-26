@@ -31,13 +31,13 @@ func TestEnqueueComicCarriesLanguageRatioAndCast(t *testing.T) {
 	q := &fakeTaskQueue{}
 	h := newTestHandler(t, q)
 
-	rec := postComic(t, h, `{"source_text": "歌詞", "lang": " en ", "aspect_ratio": "9:16", "character_ids": ["metan", " ", ""]}`)
+	rec := postComic(t, h, `{"source_text": "歌詞", "lang": " en ", "aspect_ratio": "9:16", "character_ids": ["riku", " ", ""]}`)
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202; body: %s", rec.Code, rec.Body.String())
 	}
 	task := q.lastTask
-	if task.Lang != "en" || task.AspectRatio != "9:16" || !slices.Equal(task.CharacterIDs, []string{"metan"}) {
-		t.Errorf("task = lang %q, ratio %q, cast %v; want en, 9:16 and [metan] (blank entries dropped)",
+	if task.Lang != "en" || task.AspectRatio != "9:16" || !slices.Equal(task.CharacterIDs, []string{"riku"}) {
+		t.Errorf("task = lang %q, ratio %q, cast %v; want en, 9:16 and [riku] (blank entries dropped)",
 			task.Lang, task.AspectRatio, task.CharacterIDs)
 	}
 }
@@ -47,7 +47,7 @@ func TestEnqueueComicRejectsBadWorkChoicesBeforeEnqueue(t *testing.T) {
 	for name, body := range map[string]string{
 		"unsupported language":   `{"source_text": "x", "lang": "fr"}`,
 		"landscape ratio":        `{"source_text": "x", "aspect_ratio": "16:9"}`,
-		"unregistered character": `{"source_text": "x", "character_ids": ["metan", "nobody"]}`,
+		"unregistered character": `{"source_text": "x", "character_ids": ["riku", "nobody"]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -69,8 +69,8 @@ func TestEnqueueComicChecksTheScriptModesOwnCast(t *testing.T) {
 	h := newTestHandler(t, q)
 	// characters.json is replaced without a deploy, so a mode can outlive a character it was written for.
 	h.scriptModes = []prompts.ModeInfo{
-		{Name: prompts.ScriptModeDefault, Cast: []string{"zundamon", "metan"}},
-		{Name: "orphaned", Cast: []string{"zundamon", "retired"}},
+		{Name: prompts.ScriptModeDefault, Cast: []string{"sora", "riku"}},
+		{Name: "orphaned", Cast: []string{"sora", "retired"}},
 	}
 
 	if rec := postComic(t, h, `{"source_text": "x"}`); rec.Code != http.StatusAccepted {
@@ -85,7 +85,7 @@ func TestEnqueueComicChecksTheScriptModesOwnCast(t *testing.T) {
 		t.Errorf("status = %d, body = %s; want 400 naming the missing character", rec.Code, rec.Body.String())
 	}
 	// Naming a cast of one's own replaces the mode's, so the same mode is usable again.
-	if rec := postComic(t, h, `{"source_text": "x", "script_mode": "orphaned", "character_ids": ["metan"]}`); rec.Code != http.StatusAccepted {
+	if rec := postComic(t, h, `{"source_text": "x", "script_mode": "orphaned", "character_ids": ["riku"]}`); rec.Code != http.StatusAccepted {
 		t.Errorf("an explicit registered cast was refused: %d %s", rec.Code, rec.Body.String())
 	}
 }
@@ -94,7 +94,7 @@ func TestComicOptionsListWorkChoicesAndModeFormats(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t, &fakeTaskQueue{})
 	h.scriptModes = []prompts.ModeInfo{
-		{Name: "with_cast", Cast: []string{"zundamon"}},
+		{Name: "with_cast", Cast: []string{"sora"}},
 		{Name: "song_story", MaxChapters: 1, MaxPanels: 8, MaxPanelsPerPage: 8},
 	}
 
@@ -108,8 +108,8 @@ func TestComicOptionsListWorkChoicesAndModeFormats(t *testing.T) {
 	if !slices.Equal(resp.Langs, domain.SupportedLangs()) || !slices.Equal(resp.AspectRatios, domain.ComicAspectRatios()) {
 		t.Errorf("langs = %v, aspect_ratios = %v; want the lists the submission is validated against", resp.Langs, resp.AspectRatios)
 	}
-	if got := resp.ScriptModes[0].Cast; !slices.Equal(got, []string{"zundamon"}) {
-		t.Errorf("with_cast cast = %v, want [zundamon]", got)
+	if got := resp.ScriptModes[0].Cast; !slices.Equal(got, []string{"sora"}) {
+		t.Errorf("with_cast cast = %v, want [sora]", got)
 	}
 	if song := resp.ScriptModes[1]; song.MaxChapters != 1 || song.MaxPanels != 8 || song.MaxPanelsPerPage != 8 {
 		t.Errorf("song_story format = %+v, want 1 chapter and 8 panels on one page", song)
@@ -126,7 +126,7 @@ func TestComposeFormOffersLanguageRatioAndCast(t *testing.T) {
 	for _, want := range []string{
 		`name="lang"`, `<option value="ja" selected>`, `<option value="en">`,
 		`name="aspect_ratio"`, `<option value="3:4" selected>`, `<option value="9:16">`,
-		`name="character_ids"`, `value="zundamon"`, `value="metan"`,
+		`name="character_ids"`, `value="sora"`, `value="riku"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the form does not contain %s", want)
@@ -146,7 +146,7 @@ func TestComposeFormSubmitsTheWorkChoices(t *testing.T) {
 		"source_text":   {"歌詞"},
 		"lang":          {"en"},
 		"aspect_ratio":  {"1:1"},
-		"character_ids": {"zundamon", "metan"},
+		"character_ids": {"sora", "riku"},
 	}
 	req := httptest.NewRequest(http.MethodPost, "/jobs", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -157,7 +157,7 @@ func TestComposeFormSubmitsTheWorkChoices(t *testing.T) {
 		t.Fatalf("status = %d, want 202; body: %s", rec.Code, rec.Body.String())
 	}
 	task := q.lastTask
-	if task.Lang != "en" || task.AspectRatio != "1:1" || !slices.Equal(task.CharacterIDs, []string{"zundamon", "metan"}) {
+	if task.Lang != "en" || task.AspectRatio != "1:1" || !slices.Equal(task.CharacterIDs, []string{"sora", "riku"}) {
 		t.Errorf("task = lang %q, ratio %q, cast %v", task.Lang, task.AspectRatio, task.CharacterIDs)
 	}
 	if !task.StopAfterScript {
@@ -267,8 +267,8 @@ func TestDetailPageShowsTheFormatAndOffersTheOtherLanguage(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t, &fakeTaskQueue{})
 
-	japanese := h.buildDetailData("job-ja", &kitcomic.MangaState{AspectRatio: "3:4", Cast: []string{"metan"}})
-	if japanese.Lang != "ja" || japanese.OtherLang != "en" || japanese.AspectRatio != "3:4" || !slices.Equal(japanese.Cast, []string{"metan"}) {
+	japanese := h.buildDetailData("job-ja", &kitcomic.MangaState{AspectRatio: "3:4", Cast: []string{"riku"}})
+	if japanese.Lang != "ja" || japanese.OtherLang != "en" || japanese.AspectRatio != "3:4" || !slices.Equal(japanese.Cast, []string{"riku"}) {
 		t.Errorf("a work that recorded no language = %+v, want it shown as ja with en on offer", japanese)
 	}
 	english := h.buildDetailData("job-en", &kitcomic.MangaState{Lang: "en"})
