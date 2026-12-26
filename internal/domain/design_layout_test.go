@@ -57,3 +57,50 @@ func TestDesignSheetLayoutValidation(t *testing.T) {
 		t.Errorf("portrait for two characters: err = %v, want one character at a time", err)
 	}
 }
+
+func TestExpressionsValidation(t *testing.T) {
+	t.Parallel()
+
+	faces := func(n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = "tired, eyelids lowered"
+		}
+		return out
+	}
+	tests := []struct {
+		name        string
+		layout      string
+		expressions []string
+		wantErr     string
+	}{
+		{"omitted", DesignLayoutExpressions, nil, ""},
+		{"fewest", DesignLayoutExpressions, faces(MinExpressions), ""},
+		{"most", DesignLayoutExpressions, faces(MaxExpressions), ""},
+		{"longest", DesignLayoutExpressions, []string{"calm", strings.Repeat("あ", MaxExpressionRunes)}, ""},
+		{"one", DesignLayoutExpressions, faces(1), "2 to 6"},
+		{"too many", DesignLayoutExpressions, faces(MaxExpressions + 1), "2 to 6"},
+		{"empty entry", DesignLayoutExpressions, []string{"calm", " "}, "expressions[1] is empty"},
+		{"too long", DesignLayoutExpressions, []string{"calm", strings.Repeat("あ", MaxExpressionRunes+1)}, "at most 400"},
+		{"another layout", DesignLayoutPortrait, faces(2), "only be given with layout"},
+		{"turnaround", DesignLayoutTurnaround, faces(2), "only be given with layout"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := Task{
+				Command: TaskCommandGenerateDesignSheet, JobID: "c-20261112-120000-0123456789ab",
+				CharacterIDs: []string{"mio"}, Layout: tt.layout, Expressions: tt.expressions,
+			}.ValidateSubmission()
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Errorf("err = %v, want none", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("err = %v, want %q", err, tt.wantErr)
+			}
+		})
+	}
+}

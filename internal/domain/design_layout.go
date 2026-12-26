@@ -3,6 +3,8 @@ package domain
 import (
 	"fmt"
 	"slices"
+	"strings"
+	"unicode/utf8"
 )
 
 // Design sheet layouts (Task.Layout for generate_design_sheet).
@@ -27,6 +29,37 @@ const (
 var DesignLayouts = []string{
 	DesignLayoutTurnaround, DesignLayoutSingle, DesignLayoutExpressions, DesignLayoutOutfit, DesignLayoutParts,
 	DesignLayoutPortrait,
+}
+
+// Limits of Task.Expressions. One expression is a portrait, not a sheet, and more than six make
+// the faces too small to tell a restrained smile from a relaxed one.
+const (
+	MinExpressions     = 2
+	MaxExpressions     = 6
+	MaxExpressionRunes = 400
+)
+
+// validateExpressions checks the expressions of an expression sheet. They are refused with any
+// other layout, where they would be ignored and the wrong sheet paid for.
+func validateExpressions(layout string, expressions []string) error {
+	if len(expressions) == 0 {
+		return nil
+	}
+	if layout != DesignLayoutExpressions {
+		return fmt.Errorf("expressions can only be given with layout %q (got %q)", DesignLayoutExpressions, layout)
+	}
+	if len(expressions) < MinExpressions || len(expressions) > MaxExpressions {
+		return fmt.Errorf("expressions must have %d to %d entries (got %d)", MinExpressions, MaxExpressions, len(expressions))
+	}
+	for i, e := range expressions {
+		if strings.TrimSpace(e) == "" {
+			return fmt.Errorf("expressions[%d] is empty", i)
+		}
+		if n := utf8.RuneCountInString(e); n > MaxExpressionRunes {
+			return fmt.Errorf("expressions[%d] is %d characters long (at most %d)", i, n, MaxExpressionRunes)
+		}
+	}
+	return nil
 }
 
 // IsSupplementaryDesignLayout reports whether the layout is one of the supplementary sheets

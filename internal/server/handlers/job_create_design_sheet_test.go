@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/shouni/ap-story/internal/domain"
@@ -94,5 +95,31 @@ func TestEnqueueDesignSheetReturns500OnQueueFailure(t *testing.T) {
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+}
+
+// Expressions reach the task with their line breaks folded, and are refused with another layout,
+// where they would be ignored and the wrong sheet paid for.
+func TestEnqueueDesignSheetExpressions(t *testing.T) {
+	t.Parallel()
+
+	post := func(body string) (int, *fakeTaskQueue) {
+		q := &fakeTaskQueue{}
+		rec := httptest.NewRecorder()
+		newTestHandler(t, q).createDesignSheetJSON(rec, httptest.NewRequest(http.MethodPost, "/jobs", bytes.NewBufferString(body)))
+		return rec.Code, q
+	}
+
+	code, q := post(`{"character_ids": ["sora"], "layout": "expressions", "expressions": ["tired,\n  eyelids lowered", "relieved"]}`)
+	if code != http.StatusAccepted {
+		t.Fatalf("status = %d, want %d", code, http.StatusAccepted)
+	}
+	if want := []string{"tired, eyelids lowered", "relieved"}; !slices.Equal(q.lastTask.Expressions, want) {
+		t.Errorf("Expressions = %q, want %q", q.lastTask.Expressions, want)
+	}
+
+	code, q = post(`{"character_ids": ["sora"], "layout": "portrait", "expressions": ["tired", "relieved"]}`)
+	if code != http.StatusBadRequest || q.called != 0 {
+		t.Errorf("another layout: status = %d, enqueued %d times, want 400 and none", code, q.called)
 	}
 }
