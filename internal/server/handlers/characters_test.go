@@ -269,6 +269,56 @@ func TestServeCharacterDetailRendersSheetsByKind(t *testing.T) {
 	}
 }
 
+// TestServeCharacterDetailRendersLooks pins the looks section: each look shows its own image, the ID
+// a request names and the cues it drops and adds, a look without an image reads as unregistered, and every ID shown resolves in the roster.
+func TestServeCharacterDetailRendersLooks(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, &fakeComicRepository{})
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/riku", "", "characterID", "riku")
+	rec := httptest.NewRecorder()
+
+	h.Character(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"作品ごとの姿",
+		`id="look-winter"`, "/characters/reference/riku/looks/winter.jpg", "riku@winter",
+		"外す特徴", "<li>black hair</li>", "足す特徴", "<li>long coat</li>",
+		`id="look-stage"`, "参照画像は未登録", "riku@stage",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
+	for _, look := range h.buildCharacterLooks(h.roster().GetCharacter("riku")) {
+		if h.roster().GetCharacter(look.ID) == nil {
+			t.Errorf("look ID %q does not resolve in the roster", look.ID)
+		}
+	}
+}
+
+// TestServeCharacterDetailHidesLooksWhenThereAreNone pins that a character with no looks gets no empty section.
+func TestServeCharacterDetailHidesLooksWhenThereAreNone(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, &fakeComicRepository{})
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/sora", "", "characterID", "sora")
+	rec := httptest.NewRecorder()
+
+	h.Character(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if strings.Contains(rec.Body.String(), "作品ごとの姿") {
+		t.Error("body has the looks section for a character with no looks")
+	}
+}
+
 // TestEverySheetKindHasALabel fails when go-character-kit gains a sheet kind the detail page has no
 // Japanese label for (the page would fall back to showing the raw key).
 func TestEverySheetKindHasALabel(t *testing.T) {
