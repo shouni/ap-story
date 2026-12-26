@@ -24,6 +24,7 @@ func (DesignSheetStep) Execute(ctx context.Context, pc *Context) error {
 		OutputDir:   pc.CharacterOutputDir,
 		AspectRatio: pc.Task.AspectRatio,
 		Layout:      pc.Task.Layout,
+		Expressions: pc.Task.Expressions,
 		Model:       pc.Task.ModelOverride,
 		StyleMode:   pc.Task.StyleMode,
 		// Seed is *int64 on the kit side too, so passing nil means "leave the resolution to the kit".

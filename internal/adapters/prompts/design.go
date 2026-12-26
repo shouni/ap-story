@@ -33,6 +33,9 @@ const (
 	// designLayoutExpressions: the moods are named so the six portraits differ from each other,
 	// and the angle and framing are fixed so only the expression changes.
 	designLayoutExpressions = "an expression sheet of the same character: six head-and-shoulders portraits in a 3 by 2 grid, all at identical scale, identical three-quarter angle and identical framing, each with a different expression — calm, gentle smile, bright laugh, determined, singing with the mouth open, quiet sadness — with the hairstyle, hair colour, eye colour and every accessory identical in all six portraits"
+	// designLayoutCustomExpressions is the same sheet with the job's own expressions
+	// (Task.Expressions): the count, the arrangement, the expressions, the count.
+	designLayoutCustomExpressions = "an expression sheet of the same character: %s head-and-shoulders portraits arranged %s, all at identical scale, identical three-quarter angle and identical framing, each with a different expression, in reading order from left to right and top to bottom — %s — with the hairstyle, hair colour, eye colour and every accessory identical in all %s portraits"
 	// designLayoutOutfit: front and back, because the back is where layering and fastenings show.
 	designLayoutOutfit = "an outfit sheet of the same character: front view and back view side by side, standing full body at identical scale on a shared ground line, arms held slightly away from the body so every layer, seam and fastening of the costume is visible, each view drawn as one complete connected figure from head to toe"
 	// designLayoutParts: no person, so the model draws the accessories themselves rather than
@@ -71,6 +74,12 @@ This sheet is the canonical identity reference that every downstream panel, page
 	// the full-body rules, which would forbid them as "floating heads, partial bodies".
 	designRulesExpressions = `- Every portrait shows the SAME character from the shoulders up, complete within its own cell, with identical hairstyle, hair color, eye color, skin tone and visible accessories. Only the facial expression changes.
 - Keep the six cells evenly sized and separated by plain background, with no borders drawn.`
+	// designRulesCustomExpressions replace them when the job names its own expressions. Those are
+	// often close to each other or held back, and a model left alone turns them into the nearest
+	// plain smile or frown.
+	designRulesCustomExpressions = `- Every portrait shows the SAME character from the shoulders up, complete within its own cell, with identical hairstyle, hair color, eye color, skin tone and visible accessories. Only the facial expression, and the slight tilt of the head it describes, changes.
+- Draw each expression exactly as described: the brows, eyelids, gaze, mouth and eye highlights it names. Keep a restrained expression restrained, and keep similar expressions visibly different from each other.
+- Keep the %s cells evenly sized and separated by plain background, with no borders drawn.`
 	// designRulesPortrait apply to the portrait: one face, so the full-body rules (which forbid a
 	// head-and-shoulders crop) and the multi-cell rules of the expression sheet both stay out.
 	designRulesPortrait = `- Draw exactly one portrait of the character, from the top of the shoulders up, with no other figures, cells, or insets.
@@ -109,6 +118,9 @@ func (p DesignPrompt) BuildDesignSheet(data *ports.DesignSheetPromptData) (syste
 	if data == nil || len(data.Descriptions) == 0 {
 		return "", "", "", fmt.Errorf("description is required to build a design sheet prompt")
 	}
+	if n := len(data.Expressions); n > domain.MaxExpressions {
+		return "", "", "", fmt.Errorf("an expression sheet holds at most %d expressions (got %d)", domain.MaxExpressions, n)
+	}
 
 	baseNegative := designNegativePrompt
 	if data.Layout == domain.DesignLayoutExpressions || data.Layout == domain.DesignLayoutParts ||
@@ -133,7 +145,7 @@ func (p DesignPrompt) BuildDesignSheet(data *ports.DesignSheetPromptData) (syste
 	}
 
 	base := fmt.Sprintf(designPromptBaseTemplate, subjects)
-	layoutPrompt := fmt.Sprintf(designLayoutPromptFormat, designLayout(numChars, data.Layout))
+	layoutPrompt := fmt.Sprintf(designLayoutPromptFormat, designLayout(numChars, data.Layout, data.Expressions))
 
 	promptParts := []string{base, layoutPrompt}
 	if styleSuffix != "" {
@@ -161,7 +173,11 @@ func designSystemPrompt(data *ports.DesignSheetPromptData) string {
 	parts = append(parts, designRulesCommon)
 	switch data.Layout {
 	case domain.DesignLayoutExpressions:
-		parts = append(parts, designRulesExpressions)
+		if len(data.Expressions) > 0 {
+			parts = append(parts, fmt.Sprintf(designRulesCustomExpressions, numberWords[len(data.Expressions)]))
+		} else {
+			parts = append(parts, designRulesExpressions)
+		}
 	case domain.DesignLayoutParts:
 		parts = append(parts, designRulesParts)
 	case domain.DesignLayoutPortrait:
@@ -194,14 +210,43 @@ func designReferenceRule(data *ports.DesignSheetPromptData) string {
 	}
 }
 
+// expressionGrids are the arrangements by number of portraits (domain.MinExpressions to
+// domain.MaxExpressions).
+var expressionGrids = map[int]string{
+	2: "side by side in one row",
+	3: "side by side in one row",
+	4: "in a 2 by 2 grid",
+	5: "in two rows, three above and two below",
+	6: "in a 3 by 2 grid",
+}
+
+var (
+	numberWords  = []string{"zero", "one", "two", "three", "four", "five", "six"}
+	ordinalWords = []string{"first", "second", "third", "fourth", "fifth", "sixth"}
+)
+
+// customExpressionsLayout writes the layout of a sheet with the job's own expressions. The
+// portraits are told apart by ordinal words, not digits, which the model may draw as labels.
+func customExpressionsLayout(expressions []string) string {
+	portraits := make([]string, len(expressions))
+	for i, e := range expressions {
+		portraits[i] = fmt.Sprintf("%s portrait: %s", ordinalWords[i], strings.TrimRight(e, ". "))
+	}
+	count := numberWords[len(expressions)]
+	return fmt.Sprintf(designLayoutCustomExpressions, count, expressionGrids[len(expressions)], strings.Join(portraits, "; "), count)
+}
+
 // designLayout returns the layout text for the number of subjects and the requested layout.
 // On a sheet composing several characters, using the "same character" three-view text as is
 // contradicts the subject count (N DIFFERENT characters) and invites fusing and splitting,
 // so it switches to dedicated wording that groups the views per character. The supplementary
 // sheets are drawn for one character at a time (domain.validateDesignLayout).
-func designLayout(numChars int, layout string) string {
+func designLayout(numChars int, layout string, expressions []string) string {
 	switch layout {
 	case domain.DesignLayoutExpressions:
+		if len(expressions) > 0 {
+			return customExpressionsLayout(expressions)
+		}
 		return designLayoutExpressions
 	case domain.DesignLayoutOutfit:
 		return designLayoutOutfit

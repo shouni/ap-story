@@ -146,6 +146,9 @@ type Task struct {
 	// many). 0 lets the script model choose within the script mode's max_panels.
 	PanelCount int    `json:"panel_count,omitempty"`
 	Layout     string `json:"layout,omitempty"`
+	// Expressions are the faces of a generate_design_sheet job with layout=expressions, one
+	// portrait each, in order (MinExpressions to MaxExpressions). Empty means the standard six.
+	Expressions []string `json:"expressions,omitempty"`
 	// ReferenceURLOverride / VisualCuesOverride are one-off overrides applied only when a single
 	// character is chosen (they correspond to go-comic-kit's DesignOverride).
 	ReferenceURLOverride string   `json:"reference_url_override,omitempty"`
@@ -211,7 +214,7 @@ func (t Task) ValidateSubmission() error {
 		if err := validateDesignLayout(t.Layout, len(t.CharacterIDs)); err != nil {
 			return err
 		}
-		return nil
+		return validateExpressions(t.Layout, t.Expressions)
 	case TaskCommandRegeneratePanel:
 		if strings.TrimSpace(t.PanelID) == "" {
 			return fmt.Errorf("panel_id is required for command %q", TaskCommandRegeneratePanel)

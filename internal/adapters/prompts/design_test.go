@@ -212,3 +212,50 @@ func TestDesignPromptSupplementaryLayouts(t *testing.T) {
 		t.Errorf("outfit: user = %q / system = %q, want full-body rules", user, system)
 	}
 }
+
+// The job's own expressions replace the standard six in every part of the prompt, and the count
+// and the arrangement follow their number.
+func TestDesignPromptCustomExpressions(t *testing.T) {
+	t.Parallel()
+
+	faces := []string{"Tired, eyelids lowered.", "holding back tears", "a smile escaping", "relieved", "proud", "sleepy"}
+	for n := domain.MinExpressions; n <= domain.MaxExpressions; n++ {
+		system, user, negative, err := testDesignPrompt(t).BuildDesignSheet(&ports.DesignSheetPromptData{
+			Descriptions: []string{"Sora"},
+			Layout:       domain.DesignLayoutExpressions,
+			Expressions:  faces[:n],
+		})
+		if err != nil {
+			t.Fatalf("%d expressions: %v", n, err)
+		}
+		if !strings.Contains(negative, designNegativePromptSupplementary) {
+			t.Errorf("%d expressions: negative = %q, want the supplementary list", n, negative)
+		}
+		count := numberWords[n]
+		for _, want := range []string{
+			count + " head-and-shoulders portraits arranged " + expressionGrids[n],
+			"in all " + count + " portraits",
+			"first portrait: Tired, eyelids lowered; second portrait: holding back tears",
+			ordinalWords[n-1] + " portrait: " + strings.TrimRight(faces[n-1], "."),
+		} {
+			if !strings.Contains(user, want) {
+				t.Errorf("%d expressions: user prompt = %q, want %q", n, user, want)
+			}
+		}
+		if expressionGrids[n] == "" {
+			t.Errorf("no arrangement for %d portraits", n)
+		}
+		if strings.Contains(user, "quiet sadness") {
+			t.Errorf("%d expressions: the standard moods are still in the prompt", n)
+		}
+		if !strings.Contains(system, "Keep the "+count+" cells") || strings.Contains(system, "%!") || strings.Contains(user, "%!") {
+			t.Errorf("%d expressions: system prompt = %q", n, system)
+		}
+	}
+
+	if _, _, _, err := testDesignPrompt(t).BuildDesignSheet(&ports.DesignSheetPromptData{
+		Descriptions: []string{"Sora"}, Layout: domain.DesignLayoutExpressions, Expressions: append(faces, "one more"),
+	}); err == nil {
+		t.Error("more expressions than a sheet holds succeeded, want error")
+	}
+}

@@ -102,11 +102,22 @@ type designSheetTaskParams struct {
 	CharacterIDs         []string
 	AspectRatio          string
 	Layout               string
+	Expressions          []string
 	StyleMode            string
 	ModelOverride        string
 	ReferenceURLOverride string
 	VisualCuesOverride   []string
 	Seed                 *int64
+}
+
+// singleLines folds the line breaks and runs of spaces in each entry, so an expression written over
+// several lines is accepted as one. An empty entry stays and is refused by the validation.
+func singleLines(entries []string) []string {
+	folded := make([]string, len(entries))
+	for i, e := range entries {
+		folded[i] = strings.Join(strings.Fields(e), " ")
+	}
+	return folded
 }
 
 // newDesignSheetTask mints a job ID from the generate_design_sheet input and builds the Task.
@@ -130,6 +141,7 @@ func (h *Handler) newDesignSheetTask(p designSheetTaskParams) (domain.Task, erro
 		CharacterIDs:         p.CharacterIDs,
 		AspectRatio:          aspectRatio,
 		Layout:               p.Layout,
+		Expressions:          singleLines(p.Expressions),
 		StyleMode:            p.StyleMode,
 		ModelOverride:        firstIfEmpty(p.ModelOverride, h.imageModels),
 		ReferenceURLOverride: p.ReferenceURLOverride,
