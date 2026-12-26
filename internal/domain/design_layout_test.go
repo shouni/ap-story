@@ -38,21 +38,21 @@ func TestDesignSheetLayoutValidation(t *testing.T) {
 		return &Task{Command: TaskCommandGenerateDesignSheet, JobID: "c-20261112-120000-0123456789ab", CharacterIDs: ids, Layout: layout}
 	}
 	for _, layout := range DesignLayouts {
-		if err := task(layout, "das_akari").ValidateSubmission(); err != nil {
+		if err := task(layout, "mio").ValidateSubmission(); err != nil {
 			t.Errorf("layout %q for one character: %v", layout, err)
 		}
 	}
-	if err := task("", "das_akari", "das_hikari").ValidateSubmission(); err != nil {
+	if err := task("", "mio", "toma").ValidateSubmission(); err != nil {
 		t.Errorf("turnaround for two characters: %v", err)
 	}
-	if err := task("part", "das_akari").ValidateSubmission(); err == nil || !strings.Contains(err.Error(), "unknown layout") {
+	if err := task("part", "mio").ValidateSubmission(); err == nil || !strings.Contains(err.Error(), "unknown layout") {
 		t.Errorf("typo'd layout: err = %v, want unknown layout", err)
 	}
-	if err := task(DesignLayoutExpressions, "das_akari", "das_hikari").ValidateSubmission(); err == nil ||
+	if err := task(DesignLayoutExpressions, "mio", "toma").ValidateSubmission(); err == nil ||
 		!strings.Contains(err.Error(), "one character at a time") {
 		t.Errorf("expressions for two characters: err = %v, want one character at a time", err)
 	}
-	if err := task(DesignLayoutPortrait, "das_akari", "das_hikari").ValidateSubmission(); err == nil ||
+	if err := task(DesignLayoutPortrait, "mio", "toma").ValidateSubmission(); err == nil ||
 		!strings.Contains(err.Error(), "one character at a time") {
 		t.Errorf("portrait for two characters: err = %v, want one character at a time", err)
 	}

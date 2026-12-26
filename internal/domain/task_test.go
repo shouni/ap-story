@@ -54,13 +54,13 @@ func TestValidateSubmissionPerCommandRequiredFields(t *testing.T) {
 		{"chapter script missing chapter_id", Task{Command: TaskCommandRegenerateChapterScript, JobID: "job-1"}, true},
 		{"chapter script ok", Task{Command: TaskCommandRegenerateChapterScript, JobID: "job-1", ChapterID: "ch01"}, false},
 		{"design sheet missing character_ids", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1"}, true},
-		{"design sheet ok", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"zundamon"}}, false},
-		{"design sheet reference override empty ok", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"zundamon"}, ReferenceURLOverride: ""}, false},
-		{"design sheet reference override https png ok", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"zundamon"}, ReferenceURLOverride: "https://example.com/reference.png"}, false},
-		{"design sheet reference override gs webp ok", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"zundamon"}, ReferenceURLOverride: "gs://bucket/reference.webp"}, false},
-		{"design sheet reference override non-image extension", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"zundamon"}, ReferenceURLOverride: "https://example.com/reference.pdf"}, true},
-		{"design sheet reference override no scheme", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"zundamon"}, ReferenceURLOverride: "example.com/reference.png"}, true},
-		{"design sheet reference override not a url", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"zundamon"}, ReferenceURLOverride: "not a url"}, true},
+		{"design sheet ok", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"sora"}}, false},
+		{"design sheet reference override empty ok", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"sora"}, ReferenceURLOverride: ""}, false},
+		{"design sheet reference override https png ok", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"sora"}, ReferenceURLOverride: "https://example.com/reference.png"}, false},
+		{"design sheet reference override gs webp ok", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"sora"}, ReferenceURLOverride: "gs://bucket/reference.webp"}, false},
+		{"design sheet reference override non-image extension", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"sora"}, ReferenceURLOverride: "https://example.com/reference.pdf"}, true},
+		{"design sheet reference override no scheme", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"sora"}, ReferenceURLOverride: "example.com/reference.png"}, true},
+		{"design sheet reference override not a url", Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"sora"}, ReferenceURLOverride: "not a url"}, true},
 		{"panel missing panel_id", Task{Command: TaskCommandRegeneratePanel, JobID: "job-1"}, true},
 		{"panel ok", Task{Command: TaskCommandRegeneratePanel, JobID: "job-1", PanelID: "ch01-p01"}, false},
 		{"page missing page", Task{Command: TaskCommandRegeneratePage, JobID: "job-1"}, true},
@@ -100,8 +100,8 @@ func TestTaskNameIsDeterministicAndTargetsAreDistinct(t *testing.T) {
 		},
 		{
 			"design sheet includes joined character ids",
-			Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"zundamon", "metan"}, CreatedAt: submittedAt},
-			"job-1-generate_design_sheet-zundamon_metan-t1785492000",
+			Task{Command: TaskCommandGenerateDesignSheet, JobID: "job-1", CharacterIDs: []string{"sora", "riku"}, CreatedAt: submittedAt},
+			"job-1-generate_design_sheet-sora_riku-t1785492000",
 		},
 		{
 			"panel includes panel id",
@@ -161,7 +161,7 @@ func TestTaskNameDiffersPerSubmissionForRepeatableCommands(t *testing.T) {
 		{Command: TaskCommandRegenerateChapterScript, JobID: "job-abc", ChapterID: "ch02"},
 		{Command: TaskCommandRegeneratePanel, JobID: "job-abc", PanelID: "ch02-p07"},
 		{Command: TaskCommandRegeneratePage, JobID: "job-abc", Page: 3},
-		{Command: TaskCommandGenerateDesignSheet, JobID: "job-abc", CharacterIDs: []string{"zundamon"}},
+		{Command: TaskCommandGenerateDesignSheet, JobID: "job-abc", CharacterIDs: []string{"sora"}},
 	}
 	for _, base := range bases {
 		t.Run(string(base.Command), func(t *testing.T) {

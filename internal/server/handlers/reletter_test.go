@@ -23,8 +23,8 @@ func laidOutScriptState() *kitcomic.MangaState {
 }
 
 const editPage2 = `{"panels":[
-	{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"zundamon","text":"元のセリフなのだ","kind":"speech"}]},
-	{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"metan","text":"直したわ","kind":"speech"}]}
+	{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"sora","text":"元のセリフなのだ","kind":"speech"}]},
+	{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"riku","text":"直したわ","kind":"speech"}]}
 ]}`
 
 // On a work laid out in code, re-lettering costs nothing, so a script edit queues it for the

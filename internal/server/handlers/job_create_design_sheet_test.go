@@ -17,7 +17,7 @@ func TestEnqueueDesignSheetSuccess(t *testing.T) {
 	q := &fakeTaskQueue{}
 	h := newTestHandler(t, q)
 
-	body := `{"character_ids": ["zundamon"], "aspect_ratio": "1:1"}`
+	body := `{"character_ids": ["sora"], "aspect_ratio": "1:1"}`
 	req := httptest.NewRequest(http.MethodPost, "/jobs", bytes.NewBufferString(body))
 	rec := httptest.NewRecorder()
 
@@ -32,8 +32,8 @@ func TestEnqueueDesignSheetSuccess(t *testing.T) {
 	if q.lastTask.Command != domain.TaskCommandGenerateDesignSheet {
 		t.Errorf("Command = %q, want %q", q.lastTask.Command, domain.TaskCommandGenerateDesignSheet)
 	}
-	if len(q.lastTask.CharacterIDs) != 1 || q.lastTask.CharacterIDs[0] != "zundamon" {
-		t.Errorf("CharacterIDs = %v, want [zundamon]", q.lastTask.CharacterIDs)
+	if len(q.lastTask.CharacterIDs) != 1 || q.lastTask.CharacterIDs[0] != "sora" {
+		t.Errorf("CharacterIDs = %v, want [sora]", q.lastTask.CharacterIDs)
 	}
 	if q.lastTask.AspectRatio != "1:1" {
 		t.Errorf("AspectRatio = %q, want 1:1", q.lastTask.AspectRatio)
@@ -87,7 +87,7 @@ func TestEnqueueDesignSheetReturns500OnQueueFailure(t *testing.T) {
 	q := &fakeTaskQueue{err: context.DeadlineExceeded}
 	h := newTestHandler(t, q)
 
-	req := httptest.NewRequest(http.MethodPost, "/jobs", bytes.NewBufferString(`{"character_ids": ["zundamon"]}`))
+	req := httptest.NewRequest(http.MethodPost, "/jobs", bytes.NewBufferString(`{"character_ids": ["sora"]}`))
 	rec := httptest.NewRecorder()
 
 	h.createDesignSheetJSON(rec, req)

@@ -29,12 +29,12 @@ func scriptTestState() *kitcomic.MangaState {
 		Panels: []kitcomic.Panel{
 			{
 				ID: "ch01-p01", ChapterID: "ch01", Page: 1,
-				Dialogues:  []kitcomic.DialogueLine{{SpeakerID: "zundamon", Text: "元のセリフなのだ", Kind: "speech"}},
+				Dialogues:  []kitcomic.DialogueLine{{SpeakerID: "sora", Text: "元のセリフなのだ", Kind: "speech"}},
 				Generation: &kitcomic.GenerationRecord{ImageURL: "gs://b/p01.png", UsedSeed: 7},
 			},
 			{
 				ID: "ch01-p02", ChapterID: "ch01", Page: 2,
-				Dialogues: []kitcomic.DialogueLine{{SpeakerID: "metan", Text: "そうよ", Kind: "speech"}},
+				Dialogues: []kitcomic.DialogueLine{{SpeakerID: "riku", Text: "そうよ", Kind: "speech"}},
 			},
 		},
 	}
@@ -91,8 +91,8 @@ func TestUpdateComicScriptSavesTheEditedLines(t *testing.T) {
 
 	h, repo := newScriptHandler(t)
 	body := `{"panels":[
-		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"zundamon","text":"直したのだ","kind":"speech"}]},
-		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"metan","text":"そうよ","kind":"speech"}]}
+		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"sora","text":"直したのだ","kind":"speech"}]},
+		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"riku","text":"そうよ","kind":"speech"}]}
 	]}`
 
 	rec := httptest.NewRecorder()
@@ -120,8 +120,8 @@ func TestUpdateComicScriptReportsThePagesThatMustBeRecomposed(t *testing.T) {
 	// Unless it returns which pages to recompose, saving would be mistaken for the end of the job.
 	h, _ := newScriptHandler(t)
 	body := `{"panels":[
-		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"zundamon","text":"元のセリフなのだ","kind":"speech"}]},
-		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"metan","text":"直したわ","kind":"speech"}]}
+		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"sora","text":"元のセリフなのだ","kind":"speech"}]},
+		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"riku","text":"直したわ","kind":"speech"}]}
 	]}`
 
 	rec := httptest.NewRecorder()
@@ -150,8 +150,8 @@ func TestUpdateComicScriptDoesNotWriteWhenNothingChanged(t *testing.T) {
 	// a race with a running job for no reason.
 	h, repo := newScriptHandler(t)
 	body := `{"panels":[
-		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"zundamon","text":"元のセリフなのだ","kind":"speech"}]},
-		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"metan","text":"そうよ","kind":"speech"}]}
+		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"sora","text":"元のセリフなのだ","kind":"speech"}]},
+		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"riku","text":"そうよ","kind":"speech"}]}
 	]}`
 
 	rec := httptest.NewRecorder()
@@ -171,7 +171,7 @@ func TestUpdateComicScriptRejectsChangesToThePanelLineup(t *testing.T) {
 	h, repo := newScriptHandler(t)
 	// A request that drops one panel
 	body := `{"panels":[
-		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"zundamon","text":"直したのだ","kind":"speech"}]}
+		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"sora","text":"直したのだ","kind":"speech"}]}
 	]}`
 
 	rec := httptest.NewRecorder()
@@ -198,8 +198,8 @@ func TestUpdateComicScriptRefusesWhileAJobIsRunning(t *testing.T) {
 	h.jobStatus = status
 
 	body := `{"panels":[
-		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"zundamon","text":"直したのだ","kind":"speech"}]},
-		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"metan","text":"そうよ","kind":"speech"}]}
+		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"sora","text":"直したのだ","kind":"speech"}]},
+		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"riku","text":"そうよ","kind":"speech"}]}
 	]}`
 	rec := httptest.NewRecorder()
 	h.JobScriptUpdate(rec, scriptRequest(t, http.MethodPut, body))
@@ -222,8 +222,8 @@ func TestUpdateComicScriptAllowsEditingWhenNoStatusWasEverRecorded(t *testing.T)
 	h.jobStatus = &fakeJobStatusStore{} // nothing recorded = Get returns an error
 
 	body := `{"panels":[
-		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"zundamon","text":"直したのだ","kind":"speech"}]},
-		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"metan","text":"そうよ","kind":"speech"}]}
+		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"sora","text":"直したのだ","kind":"speech"}]},
+		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"riku","text":"そうよ","kind":"speech"}]}
 	]}`
 	rec := httptest.NewRecorder()
 	h.JobScriptUpdate(rec, scriptRequest(t, http.MethodPut, body))
@@ -239,7 +239,7 @@ func TestUpdateComicScriptRejectsAnUnknownSpeaker(t *testing.T) {
 	h, _ := newScriptHandler(t)
 	body := `{"panels":[
 		{"panel_id":"ch01-p01","dialogues":[{"speaker_id":"dareka","text":"誰なのだ","kind":"speech"}]},
-		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"metan","text":"そうよ","kind":"speech"}]}
+		{"panel_id":"ch01-p02","dialogues":[{"speaker_id":"riku","text":"そうよ","kind":"speech"}]}
 	]}`
 
 	rec := httptest.NewRecorder()

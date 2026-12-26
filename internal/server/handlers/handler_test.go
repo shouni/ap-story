@@ -24,22 +24,22 @@ func testCharacters(t *testing.T) *characterkit.Characters {
 	t.Helper()
 	chars, err := characterkit.NewCharacters([]characterkit.Character{
 		{
-			ID: "zundamon", Name: "Zundamon",
-			ReferenceURL: "gs://test-bucket/character-reference/zundamon/default.png",
-			VisualCues:   []string{"green hair"},
+			ID: "sora", Name: "Sora",
+			ReferenceURL: "gs://test-bucket/character-reference/sora/default.png",
+			VisualCues:   []string{"light brown hair"},
 		},
 		{
-			ID: "metan", Name: "Metan",
-			ReferenceURL: "gs://test-bucket/character-reference/metan/default.png",
+			ID: "riku", Name: "Riku",
+			ReferenceURL: "gs://test-bucket/character-reference/riku/default.png",
 			ReferenceURLs: map[string]string{
-				"16:9": "gs://test-bucket/character-reference/metan/16x9.png",
+				"16:9": "gs://test-bucket/character-reference/riku/16x9.png",
 			},
 			// One sheet copied beside the reference, one left at its generation path, and no outfit sheet.
 			Sheets: map[string]string{
-				characterkit.SheetExpressions: "gs://test-bucket/character-reference/metan/expressions.png",
-				characterkit.SheetParts:       "gs://test-bucket/character/metan/job-9.png",
+				characterkit.SheetExpressions: "gs://test-bucket/character-reference/riku/expressions.png",
+				characterkit.SheetParts:       "gs://test-bucket/character/riku/job-9.png",
 			},
-			VisualCues: []string{"purple hair"},
+			VisualCues: []string{"black hair"},
 		},
 	})
 	if err != nil {

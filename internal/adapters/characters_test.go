@@ -19,8 +19,8 @@ func TestLoadCharactersFallsBackToDefaultWhenPathEmpty(t *testing.T) {
 	if characters.Current().Len() == 0 {
 		t.Fatal("LoadCharacters with empty path returned no characters, want embedded defaults")
 	}
-	if characters.Current().GetCharacter("zundamon") == nil {
-		t.Error("expected embedded default characters to include zundamon")
+	if characters.Current().GetCharacter("sora") == nil {
+		t.Error("expected embedded default characters to include sora")
 	}
 	if changed, err := characters.Reload(context.Background()); changed || err != nil {
 		t.Errorf("Reload() on the embedded roster = (%v, %v), want (false, nil)", changed, err)
@@ -47,26 +47,26 @@ func TestLoadCharactersReloadsAnEditedFile(t *testing.T) {
 		t.Fatal("LoadCharacters on a missing file succeeded, want the startup error")
 	}
 
-	write(`[{"id":"metan","name":"Metan","visual_cues":["purple hair"]}]`)
+	write(`[{"id":"riku","name":"Riku","visual_cues":["black hair"]}]`)
 	characters, err := LoadCharacters(ctx, store, path)
 	if err != nil {
 		t.Fatalf("LoadCharacters: %v", err)
 	}
 	before := characters.Current()
 
-	write(`[{"id":"metan","name":"Metan","visual_cues":["purple hair"],"sheets":{"outfit":"gs://bucket/metan-outfit.png"}}]`)
+	write(`[{"id":"riku","name":"Riku","visual_cues":["black hair"],"sheets":{"outfit":"gs://bucket/riku-outfit.png"}}]`)
 	if changed, err := characters.Reload(ctx); err != nil || !changed {
 		t.Fatalf("Reload() = (%v, %v), want (true, nil)", changed, err)
 	}
-	if got := characters.Current().GetCharacter("metan").SheetURL("outfit"); got != "gs://bucket/metan-outfit.png" {
+	if got := characters.Current().GetCharacter("riku").SheetURL("outfit"); got != "gs://bucket/riku-outfit.png" {
 		t.Errorf("outfit sheet after reload = %q", got)
 	}
-	if before.GetCharacter("metan").SheetURL("outfit") != "" {
+	if before.GetCharacter("riku").SheetURL("outfit") != "" {
 		t.Error("a snapshot taken before the reload changed")
 	}
 
 	good := characters.Current()
-	write(`[{"id":"metan"`)
+	write(`[{"id":"riku"`)
 	if _, err := characters.Reload(ctx); err == nil {
 		t.Error("Reload() of a broken file returned no error")
 	}

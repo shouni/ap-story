@@ -14,7 +14,7 @@ import (
 func TestRosterOperationsRebuildOnlyWhenTheRosterChanges(t *testing.T) {
 	t.Parallel()
 
-	roster := `[{"id":"metan","name":"Metan","visual_cues":["purple hair"]}]`
+	roster := `[{"id":"riku","name":"Riku","visual_cues":["black hair"]}]`
 	live, err := characterkit.LoadLive(context.Background(), func(context.Context) ([]byte, error) {
 		return []byte(roster), nil
 	})
@@ -45,7 +45,7 @@ func TestRosterOperationsRebuildOnlyWhenTheRosterChanges(t *testing.T) {
 		t.Error("a reload of identical bytes rebuilt the operations")
 	}
 
-	roster = `[{"id":"metan","name":"Metan","visual_cues":["purple hair"]},{"id":"zundamon","name":"Zundamon","visual_cues":["green hair"]}]`
+	roster = `[{"id":"riku","name":"Riku","visual_cues":["black hair"]},{"id":"sora","name":"Sora","visual_cues":["light brown hair"]}]`
 	if changed, err := live.Reload(context.Background()); err != nil || !changed {
 		t.Fatalf("Reload() = (%v, %v), want (true, nil)", changed, err)
 	}
@@ -56,7 +56,7 @@ func TestRosterOperationsRebuildOnlyWhenTheRosterChanges(t *testing.T) {
 	if rebuilt == first {
 		t.Error("a changed roster kept the old operations")
 	}
-	if len(builtFor) != 2 || builtFor[1].GetCharacter("zundamon") == nil {
+	if len(builtFor) != 2 || builtFor[1].GetCharacter("sora") == nil {
 		t.Errorf("operations built %d times, want 2, the second for the reloaded roster", len(builtFor))
 	}
 }

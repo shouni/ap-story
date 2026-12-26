@@ -9,15 +9,15 @@ func TestListCharacterDesignHistoryReturnsNewestFirst(t *testing.T) {
 	t.Parallel()
 
 	store := newMemStore()
-	store.put("gs://test-bucket/character/zundamon/job-1.png", "a")
-	store.put("gs://test-bucket/character/zundamon/job-2.png", "b")
+	store.put("gs://test-bucket/character/sora/job-1.png", "a")
+	store.put("gs://test-bucket/character/sora/job-2.png", "b")
 	// Another character (to check they do not mix)
-	store.put("gs://test-bucket/character/metan/job-9.png", "c")
+	store.put("gs://test-bucket/character/riku/job-9.png", "c")
 	// A directory with a different tag from a combined generation (to check it is excluded)
-	store.put("gs://test-bucket/character/zundamon_metan/job-3.png", "d")
+	store.put("gs://test-bucket/character/sora_riku/job-3.png", "d")
 
 	repo := newTestRepository(store)
-	items, err := repo.ListCharacterDesignHistory(context.Background(), "zundamon")
+	items, err := repo.ListCharacterDesignHistory(context.Background(), "sora")
 	if err != nil {
 		t.Fatalf("ListCharacterDesignHistory failed: %v", err)
 	}
@@ -28,7 +28,7 @@ func TestListCharacterDesignHistoryReturnsNewestFirst(t *testing.T) {
 	if items[0].JobID != "job-2" || items[1].JobID != "job-1" {
 		t.Errorf("items = %+v, want [job-2, job-1] (newest first)", items)
 	}
-	if items[0].ImageURL != "gs://test-bucket/character/zundamon/job-2.png" {
+	if items[0].ImageURL != "gs://test-bucket/character/sora/job-2.png" {
 		t.Errorf("ImageURL = %q, want the raw gs:// URI", items[0].ImageURL)
 	}
 }

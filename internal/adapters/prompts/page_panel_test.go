@@ -16,8 +16,8 @@ import (
 func testCharacters(t *testing.T) *comic.Characters {
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png", VisualCues: []string{"green hair"}},
-		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/metan.png", VisualCues: []string{"purple hair"}},
+		{ID: "sora", Name: "ソラ", ReferenceURL: "gs://b/sora.png", VisualCues: []string{"light brown hair"}},
+		{ID: "riku", Name: "リク", ReferenceURL: "gs://b/riku.png", VisualCues: []string{"black hair"}},
 	})
 	if err != nil {
 		t.Fatalf("NewCharacters failed: %v", err)
@@ -38,21 +38,21 @@ func TestPanelPromptNumbersSubjectsInAttachmentOrder(t *testing.T) {
 			Shot:    "wide",
 			Setting: "放課後の音楽室",
 			Characters: []comic.PanelCharacter{
-				{CharacterID: "zundamon", Prominence: comic.ProminencePrimary, Emotion: "驚き"},
-				{CharacterID: "metan", Prominence: comic.ProminenceSecondary},
+				{CharacterID: "sora", Prominence: comic.ProminencePrimary, Emotion: "驚き"},
+				{CharacterID: "riku", Prominence: comic.ProminenceSecondary},
 				{CharacterID: "students", Prominence: comic.ProminenceBackground, Action: "ざわめく"},
 			},
 		},
 		Characters: cm,
-		SubjectIDs: []string{"zundamon", "metan"},
+		SubjectIDs: []string{"sora", "riku"},
 	})
 	if err != nil {
 		t.Fatalf("BuildPanel() error = %v", err)
 	}
 
 	for _, want := range []string{
-		"[Subject 1: ずんだもん (green hair)] emotion: 驚き.",
-		"[Subject 2: めたん (purple hair)]",
+		"[Subject 1: ソラ (light brown hair)] emotion: 驚き.",
+		"[Subject 2: リク (black hair)]",
 		"Background extras (no reference, generic): students (ざわめく)",
 		"Style: Japanese anime style", // the default preset's art style is appended
 		"No speech bubbles, no text.",
@@ -79,20 +79,20 @@ func TestPagePromptLayoutAndReferences(t *testing.T) {
 		Panels: []comic.Panel{
 			{
 				ID: "ch01-p01", Shot: "wide",
-				Characters: []comic.PanelCharacter{{CharacterID: "zundamon", Prominence: comic.ProminencePrimary}},
+				Characters: []comic.PanelCharacter{{CharacterID: "sora", Prominence: comic.ProminencePrimary}},
 				Dialogues: []comic.DialogueLine{
-					{SpeakerID: "zundamon", Kind: comic.DialogueKindShout, Text: "なんなのだ！？"},
+					{SpeakerID: "sora", Kind: comic.DialogueKindShout, Text: "なんなのだ！？"},
 					{Kind: comic.DialogueKindNarration, Text: "その時、事件は起きた。"},
 				},
 			},
 			{
 				ID:         "ch01-p02",
-				Characters: []comic.PanelCharacter{{CharacterID: "metan", Prominence: comic.ProminencePrimary}},
-				Dialogues:  []comic.DialogueLine{{SpeakerID: "metan", Text: "落ち着きなさい。"}},
+				Characters: []comic.PanelCharacter{{CharacterID: "riku", Prominence: comic.ProminencePrimary}},
+				Dialogues:  []comic.DialogueLine{{SpeakerID: "riku", Text: "落ち着きなさい。"}},
 			},
 		},
 		Characters:    cm,
-		CharacterFile: map[string]int{"zundamon": 1, "metan": 2},
+		CharacterFile: map[string]int{"sora": 1, "riku": 2},
 		PanelFile:     map[string]int{"ch01-p01": 3},
 	}
 
@@ -107,11 +107,11 @@ func TestPagePromptLayoutAndReferences(t *testing.T) {
 		"TIER 1 (65% of the page height): PANEL 1 = FULL WIDTH.",
 		"TIER 2 (35% of the page height): PANEL 2 = FULL WIDTH.",
 		// The side with a panel image is the reference, so no list of character sheets is shown (see the dedicated test below).
-		"SUBJECT [めたん]: Match input_file_2",
+		"SUBJECT [リク]: Match input_file_2",
 		"COMPOSITION_GUIDE: Recreate the composition, posing, background, and character appearance from input_file_3",
 		// The side with a panel image is the reference. The character sheet steps down to helping with detail.
-		"CHARACTER_IDENTITY: [ ずんだもん ] already appears in input_file_3",
-		"SHOUT: Jagged, explosive speech bubble for [ずんだもん]",
+		"CHARACTER_IDENTITY: [ ソラ ] already appears in input_file_3",
+		"SHOUT: Jagged, explosive speech bubble for [ソラ]",
 		"NARRATION: Rectangular caption box",
 		`TEXT_TO_RENDER: "なんなのだ！？"`,
 		"Horizontal (Yokogaki) or Vertical", // a short shout may be written horizontally
@@ -158,7 +158,7 @@ func TestPageLayoutFollowsPanelContent(t *testing.T) {
 	t.Parallel()
 
 	say := func(text string) comic.DialogueLine {
-		return comic.DialogueLine{SpeakerID: "zundamon", Kind: comic.DialogueKindSpeech, Text: text}
+		return comic.DialogueLine{SpeakerID: "sora", Kind: comic.DialogueKindSpeech, Text: text}
 	}
 	panels := []comic.Panel{
 		{ID: "p1", Shot: "wide", Setting: "サーバルーム", Dialogues: []comic.DialogueLine{say("ここが心臓部なのだ")}},
@@ -166,7 +166,7 @@ func TestPageLayoutFollowsPanelContent(t *testing.T) {
 		{ID: "p3", Shot: "close-up", Setting: "サーバルーム"},
 		{ID: "p4", Shot: "medium", Setting: "サーバルーム", Dialogues: []comic.DialogueLine{say("なるほど")}},
 		{ID: "p5", Shot: "close-up", Setting: "サーバルーム", Dialogues: []comic.DialogueLine{say("つまり")}},
-		{ID: "p6", Shot: "wide", Setting: "屋上", Dialogues: []comic.DialogueLine{{SpeakerID: "zundamon", Kind: comic.DialogueKindShout, Text: "行くのだ！"}}},
+		{ID: "p6", Shot: "wide", Setting: "屋上", Dialogues: []comic.DialogueLine{{SpeakerID: "sora", Kind: comic.DialogueKindShout, Text: "行くのだ！"}}},
 	}
 
 	layout := planPageLayout(panels)
@@ -278,8 +278,8 @@ func TestPagePromptFlagsBalloonCrowdingInNarrowPanels(t *testing.T) {
 	t.Parallel()
 
 	chatter := []comic.DialogueLine{
-		{SpeakerID: "zundamon", Kind: comic.DialogueKindSpeech, Text: "どうなってるのだ"},
-		{SpeakerID: "metan", Kind: comic.DialogueKindSpeech, Text: "落ち着きなさい"},
+		{SpeakerID: "sora", Kind: comic.DialogueKindSpeech, Text: "どうなってるのだ"},
+		{SpeakerID: "riku", Kind: comic.DialogueKindSpeech, Text: "落ち着きなさい"},
 	}
 	// A page that opens and closes on a long shot. Only the middle tier is half width.
 	panels := []comic.Panel{
@@ -368,12 +368,12 @@ func TestPagePromptOrdersMultipleBalloons(t *testing.T) {
 	multi := comic.Panel{
 		ID: "ch01-p01", Page: 1, VisualAnchor: "bridge",
 		Characters: []comic.PanelCharacter{
-			{CharacterID: "zundamon", Prominence: comic.ProminencePrimary},
-			{CharacterID: "metan", Prominence: comic.ProminenceSecondary},
+			{CharacterID: "sora", Prominence: comic.ProminencePrimary},
+			{CharacterID: "riku", Prominence: comic.ProminenceSecondary},
 		},
 		Dialogues: []comic.DialogueLine{
-			{SpeakerID: "zundamon", Text: "全自動なのだ！", Kind: comic.DialogueKindShout},
-			{SpeakerID: "metan", Text: "勘違いよ。", Kind: comic.DialogueKindSpeech},
+			{SpeakerID: "sora", Text: "全自動なのだ！", Kind: comic.DialogueKindShout},
+			{SpeakerID: "riku", Text: "勘違いよ。", Kind: comic.DialogueKindSpeech},
 		},
 	}
 
@@ -387,7 +387,7 @@ func TestPagePromptOrdersMultipleBalloons(t *testing.T) {
 		t.Errorf("several speech bubbles but no reading-order instruction:\n%s", user)
 	}
 	// Each speaker's bubble is identified
-	for _, want := range []string{"ずんだもん", "めたん", `"全自動なのだ！"`, `"勘違いよ。"`} {
+	for _, want := range []string{"ソラ", "リク", `"全自動なのだ！"`, `"勘違いよ。"`} {
 		if !strings.Contains(user, want) {
 			t.Errorf("prompt missing %q", want)
 		}
@@ -415,8 +415,8 @@ func TestPagePromptDropsTextExclusionsFromScene(t *testing.T) {
 	panel := comic.Panel{
 		ID: "ch01-p01", Page: 1,
 		VisualAnchor: "Cinematic dutch angle, dramatic rim lighting, no speech bubbles, no text",
-		Characters:   []comic.PanelCharacter{{CharacterID: "zundamon", Prominence: comic.ProminencePrimary}},
-		Dialogues:    []comic.DialogueLine{{SpeakerID: "zundamon", Text: "起動なのだ！", Kind: comic.DialogueKindShout}},
+		Characters:   []comic.PanelCharacter{{CharacterID: "sora", Prominence: comic.ProminencePrimary}},
+		Dialogues:    []comic.DialogueLine{{SpeakerID: "sora", Text: "起動なのだ！", Kind: comic.DialogueKindShout}},
 	}
 
 	_, user, _, err := testPagePrompt(t).BuildPage(&ports.PagePromptData{
@@ -465,13 +465,13 @@ func TestPagePromptPrefersPanelOverCharacterSheet(t *testing.T) {
 	chars := testCharacters(t)
 	panel := comic.Panel{
 		ID: "ch01-p01", Page: 1, VisualAnchor: "bridge",
-		Characters: []comic.PanelCharacter{{CharacterID: "zundamon", Prominence: comic.ProminencePrimary}},
+		Characters: []comic.PanelCharacter{{CharacterID: "sora", Prominence: comic.ProminencePrimary}},
 		Generation: &comic.GenerationRecord{ImageURL: "gs://b/panel.png"},
 	}
 
 	_, withGuide, _, err := testPagePrompt(t).BuildPage(&ports.PagePromptData{
 		Panels: []comic.Panel{panel}, Characters: chars,
-		CharacterFile: map[string]int{"zundamon": 1},
+		CharacterFile: map[string]int{"sora": 1},
 		PanelFile:     map[string]int{"ch01-p01": 2},
 	})
 	if err != nil {
@@ -487,7 +487,7 @@ func TestPagePromptPrefersPanelOverCharacterSheet(t *testing.T) {
 	// On a page with no panel image, the character sheet is the sole clue.
 	_, withoutGuide, _, err := testPagePrompt(t).BuildPage(&ports.PagePromptData{
 		Panels: []comic.Panel{panel}, Characters: chars,
-		CharacterFile: map[string]int{"zundamon": 1},
+		CharacterFile: map[string]int{"sora": 1},
 	})
 	if err != nil {
 		t.Fatalf("BuildPage() error = %v", err)
@@ -504,12 +504,12 @@ func TestPagePromptOmitsMasterListWhenPanelsCoverEveryone(t *testing.T) {
 
 	panel := comic.Panel{
 		ID: "ch01-p01", Page: 1, VisualAnchor: "bridge",
-		Characters: []comic.PanelCharacter{{CharacterID: "zundamon", Prominence: comic.ProminencePrimary}},
+		Characters: []comic.PanelCharacter{{CharacterID: "sora", Prominence: comic.ProminencePrimary}},
 	}
 
 	_, covered, _, err := testPagePrompt(t).BuildPage(&ports.PagePromptData{
 		Panels: []comic.Panel{panel}, Characters: testCharacters(t),
-		CharacterFile: map[string]int{"zundamon": 1},
+		CharacterFile: map[string]int{"sora": 1},
 		PanelFile:     map[string]int{"ch01-p01": 2},
 	})
 	if err != nil {
@@ -518,19 +518,19 @@ func TestPagePromptOmitsMasterListWhenPanelsCoverEveryone(t *testing.T) {
 	if strings.Contains(covered, "CHARACTER MASTER REFERENCES") {
 		t.Errorf("the list of character sheets appears although there is a panel image:\n%s", covered)
 	}
-	if strings.Contains(covered, "green hair") {
+	if strings.Contains(covered, "light brown hair") {
 		t.Error("the character sheet descriptions remain in the page prompt")
 	}
 
 	// A character with no panel image keeps the sheet, its sole model.
 	_, uncovered, _, err := testPagePrompt(t).BuildPage(&ports.PagePromptData{
 		Panels: []comic.Panel{panel}, Characters: testCharacters(t),
-		CharacterFile: map[string]int{"zundamon": 1},
+		CharacterFile: map[string]int{"sora": 1},
 	})
 	if err != nil {
 		t.Fatalf("BuildPage() error = %v", err)
 	}
-	for _, want := range []string{"CHARACTER MASTER REFERENCES", "no panel guide", "green hair"} {
+	for _, want := range []string{"CHARACTER MASTER REFERENCES", "no panel guide", "light brown hair"} {
 		if !strings.Contains(uncovered, want) {
 			t.Errorf("%q does not appear although there is no panel image", want)
 		}
@@ -544,7 +544,7 @@ func TestPanelPromptKeepsRoomForLetteringOnlyOnLaidOutPages(t *testing.T) {
 	panel := comic.Panel{
 		ID: "ch01-p01", Shot: "medium",
 		Dialogues: []comic.DialogueLine{
-			{SpeakerID: "zundamon", Text: "やっと見つけた", Kind: comic.DialogueKindSpeech},
+			{SpeakerID: "sora", Text: "やっと見つけた", Kind: comic.DialogueKindSpeech},
 			{Text: "放課後", Kind: comic.DialogueKindNarration},
 			{Text: "la la", Kind: comic.DialogueKindLyric},
 		},

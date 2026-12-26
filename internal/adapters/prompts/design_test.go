@@ -13,7 +13,7 @@ func TestDesignPromptBuildsSingleSubject(t *testing.T) {
 	t.Parallel()
 
 	system, user, negative, err := testDesignPrompt(t).BuildDesignSheet(&ports.DesignSheetPromptData{
-		Descriptions: []string{"Zundamon (green hair)"},
+		Descriptions: []string{"Sora (light brown hair)"},
 	})
 	if err != nil {
 		t.Fatalf("BuildDesignSheet failed: %v", err)
@@ -34,7 +34,7 @@ func TestDesignPromptBuildsSingleSubject(t *testing.T) {
 			t.Errorf("negative prompt contains defect vocabulary %q, which can induce the artifact", defect)
 		}
 	}
-	if !strings.Contains(user, "Zundamon (green hair)") || !strings.Contains(user, "anime style") {
+	if !strings.Contains(user, "Sora (light brown hair)") || !strings.Contains(user, "anime style") {
 		t.Errorf("user prompt = %q, want description and style suffix", user)
 	}
 	if !strings.Contains(user, "front view, side view, and back view") {
@@ -49,7 +49,7 @@ func TestDesignPromptMultiSubject(t *testing.T) {
 	t.Parallel()
 
 	_, user, _, err := testDesignPrompt(t).BuildDesignSheet(&ports.DesignSheetPromptData{
-		Descriptions: []string{"Zundamon", "Metan"},
+		Descriptions: []string{"Sora", "Riku"},
 	})
 	if err != nil {
 		t.Fatalf("BuildDesignSheet failed: %v", err)
@@ -69,7 +69,7 @@ func TestDesignPromptSingleViewLayout(t *testing.T) {
 	t.Parallel()
 
 	_, user, _, err := testDesignPrompt(t).BuildDesignSheet(&ports.DesignSheetPromptData{
-		Descriptions: []string{"Zundamon"},
+		Descriptions: []string{"Sora"},
 		Layout:       ports.DesignLayoutSingleView,
 	})
 	if err != nil {
@@ -87,7 +87,7 @@ func TestDesignPromptSingleViewMultiSubject(t *testing.T) {
 	t.Parallel()
 
 	_, user, _, err := testDesignPrompt(t).BuildDesignSheet(&ports.DesignSheetPromptData{
-		Descriptions: []string{"Zundamon", "Metan"},
+		Descriptions: []string{"Sora", "Riku"},
 		Layout:       ports.DesignLayoutSingleView,
 	})
 	if err != nil {
@@ -131,21 +131,21 @@ func TestDesignPromptDescribesWhichSubjectsHaveAReference(t *testing.T) {
 		return system
 	}
 
-	all := build([]string{"Zundamon"}, []bool{true})
+	all := build([]string{"Sora"}, []bool{true})
 	if !strings.Contains(all, "Treat each attached reference image as the ground truth") {
 		t.Errorf("all referenced: system = %q, want the ground-truth rule", all)
 	}
 	// an older caller passes no flags: every subject had a reference then
-	if legacy := build([]string{"Zundamon"}, nil); legacy != all {
+	if legacy := build([]string{"Sora"}, nil); legacy != all {
 		t.Error("Referenced unset must read as every subject having a reference")
 	}
 
-	none := build([]string{"Akari (silver hair)"}, []bool{false})
+	none := build([]string{"Mio (silver hair)"}, []bool{false})
 	if strings.Contains(none, "ground truth") || !strings.Contains(none, "No reference image is attached") {
 		t.Errorf("none referenced: system = %q, want the text-only rule and no ground-truth rule", none)
 	}
 
-	some := build([]string{"Metan", "Akari"}, []bool{true, false})
+	some := build([]string{"Riku", "Mio"}, []bool{true, false})
 	if !strings.Contains(some, "for these subjects only, in this order: Subject 1.") ||
 		!strings.Contains(some, "design that character from the text description alone") {
 		t.Errorf("some referenced: system = %q, want Subject 1 named and the others drawn from text", some)
@@ -156,11 +156,11 @@ func TestDesignPromptDescribesWhichSubjectsHaveAReference(t *testing.T) {
 func TestDesignSystemPromptNamesNoWork(t *testing.T) {
 	t.Parallel()
 
-	system, _, _, err := testDesignPrompt(t).BuildDesignSheet(&ports.DesignSheetPromptData{Descriptions: []string{"Akari"}})
+	system, _, _, err := testDesignPrompt(t).BuildDesignSheet(&ports.DesignSheetPromptData{Descriptions: []string{"Mio"}})
 	if err != nil {
 		t.Fatalf("BuildDesignSheet failed: %v", err)
 	}
-	for _, word := range []string{"Zundamon", "Metan", "Tsumugi", "manga", "mecha"} {
+	for _, word := range []string{"Sora", "Riku", "Nagi", "manga", "mecha"} {
 		if strings.Contains(system, word) {
 			t.Errorf("system prompt names %q; it serves every work", word)
 		}
@@ -175,7 +175,7 @@ func TestDesignPromptSupplementaryLayouts(t *testing.T) {
 	build := func(layout string) (string, string, string) {
 		t.Helper()
 		system, user, negative, err := testDesignPrompt(t).BuildDesignSheet(&ports.DesignSheetPromptData{
-			Descriptions: []string{"Akari (red armband on the right arm)"}, Referenced: []bool{true}, Layout: layout,
+			Descriptions: []string{"Mio (red armband on the right arm)"}, Referenced: []bool{true}, Layout: layout,
 		})
 		if err != nil {
 			t.Fatalf("BuildDesignSheet(%q) failed: %v", layout, err)

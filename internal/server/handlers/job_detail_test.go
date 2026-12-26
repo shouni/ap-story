@@ -55,7 +55,7 @@ func TestServeDetailsRendersStateWithImageLinks(t *testing.T) {
 			{
 				ID: "ch01-p01", ChapterID: "ch01", Page: 1, Shot: "close-up",
 				Dialogues: []kitcomic.DialogueLine{
-					{SpeakerID: "zundamon", Text: "なのだ！", Kind: "speech"},
+					{SpeakerID: "sora", Text: "なのだ！", Kind: "speech"},
 					{SpeakerID: "", Text: "そして時は動き出す", Kind: "narration"},
 				},
 				Generation: &kitcomic.GenerationRecord{ImageURL: "gs://test-bucket/comics/job-1/images/panel_ch01-p01.png"},
@@ -66,7 +66,7 @@ func TestServeDetailsRendersStateWithImageLinks(t *testing.T) {
 			{PageNumber: 1, Generation: &kitcomic.GenerationRecord{ImageURL: "gs://test-bucket/comics/job-1/images/comic_page_1.png"}},
 		},
 		DesignSheets: []kitcomic.DesignSheetRef{
-			{CharacterID: "zundamon", ImageURL: "gs://test-bucket/character/zundamon/job-1.png"},
+			{CharacterID: "sora", ImageURL: "gs://test-bucket/character/sora/job-1.png"},
 		},
 	}
 	repo := &fakeComicRepository{states: map[string]*kitcomic.MangaState{"job-1": state}}
@@ -85,8 +85,8 @@ func TestServeDetailsRendersStateWithImageLinks(t *testing.T) {
 		"ch01: 第一章",
 		"/jobs/job-1/images/images/panel_ch01-p01.png",
 		"/jobs/job-1/images/images/comic_page_1.png",
-		"/characters/images/zundamon/job-1.png",
-		"zundamon: なのだ！",
+		"/characters/images/sora/job-1.png",
+		"sora: なのだ！",
 		"そして時は動き出す",
 		"未生成", // ch01-p02, which has no image
 	} {
