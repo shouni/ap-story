@@ -258,6 +258,7 @@ func (h *Handler) Character(w http.ResponseWriter, r *http.Request) {
 			ReferenceURL:  char.ReferenceURL,
 			ReferenceURLs: char.ReferenceURLs,
 			Sheets:        char.Sheets,
+			Looks:         newCharacterLookResponses(char),
 			History:       history,
 		})
 		return
