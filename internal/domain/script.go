@@ -10,10 +10,10 @@ import (
 
 // MaxDialogueRunes is the limit (in characters) on the dialogue in one speech bubble.
 //
-// It is far looser than what the script prompt (assets/prompts/chapter/default.md) asks of the writing,
-// "25 characters or fewer, up to 35 only for explaining technical terms". This is not about good
-// writing; it is a guard that stops input that would break page composition. Dialogue over 25
-// characters is common in generated scripts too, so rejecting on that basis would make reading and
+// It is far looser than what the script prompt (assets/prompts/chapter/song_story.md) asks of the writing.
+// This is not about good
+// writing; it is a guard that stops input that would break page composition. Longer dialogue
+// is common in generated scripts too, so rejecting on that basis would make reading and
 // re-saving an existing script fail. Warning about overly long dialogue is the screen's job.
 const MaxDialogueRunes = 120
 

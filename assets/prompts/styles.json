@@ -2,7 +2,7 @@
   {
     "name": "default",
     "direction": "アニメ調カラー。official art 風のセル画仕上げ",
-    "use_when": "既定。技術学習漫画をカラーで読ませたいとき",
+    "use_when": "既定。漫画をカラーで読ませたいとき",
     "avoids": "写実・3D 調",
     "category": "カラー",
     "style": "Japanese anime style, official art, cel-shaded, clean line art, high-quality manga coloring, expressive eyes, vibrant colors, cinematic lighting, masterpiece, ultra-detailed, flat shading, clear character features, no 3D effect, high resolution",

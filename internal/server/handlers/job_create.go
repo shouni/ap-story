@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -123,16 +124,10 @@ func (h *Handler) validatePanelCount(task domain.Task) error {
 		return nil
 	}
 	limit := kitports.DefaultMaxPanelsPerChapter
+	name := cmp.Or(task.ScriptMode, prompts.ScriptModeDefault)
 	for _, mode := range h.scriptModes {
-		if mode.Name == task.ScriptMode && mode.MaxPanels > 0 {
+		if mode.Name == name && mode.MaxPanels > 0 {
 			limit = mode.MaxPanels
-		}
-	}
-	if task.ScriptMode == "" {
-		for _, mode := range h.scriptModes {
-			if mode.Name == "default" && mode.MaxPanels > 0 {
-				limit = mode.MaxPanels
-			}
 		}
 	}
 	if task.PanelCount > limit {
@@ -174,7 +169,7 @@ func (h *Handler) validateCast(task domain.Task) error {
 // scriptModeCast returns the cast the given script mode declares. The empty name is the default mode.
 func (h *Handler) scriptModeCast(mode string) []string {
 	if mode == "" {
-		mode = prompts.ModeDefault
+		mode = prompts.ScriptModeDefault
 	}
 	for _, info := range h.scriptModes {
 		if info.Name == mode {

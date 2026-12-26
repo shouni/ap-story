@@ -48,16 +48,16 @@ func modelOptions(models []string, selected string) []selectOption {
 // modeOptions converts a list of prompt modes into options. The label and supplementary description
 // come from the template's front matter (prompts.ModeInfo).
 //
-// Nothing chosen (the empty string) is treated as choosing the default mode. The worker also maps the
+// Nothing chosen (the empty string) is treated as choosing defaultMode. The worker also maps the
 // empty string to the default mode, so the screen and the actual generation do not disagree on the choice.
-func modeOptions(modes []prompts.ModeInfo, selected string) []selectOption {
+func modeOptions(modes []prompts.ModeInfo, selected, defaultMode string) []selectOption {
 	if selected == "" {
-		selected = prompts.ModeDefault
+		selected = defaultMode
 	}
 	options := make([]selectOption, 0, len(modes))
 	for _, mode := range modes {
 		label := mode.Label()
-		if mode.Name == prompts.ModeDefault {
+		if mode.Name == defaultMode {
 			label += "（既定）"
 		}
 		options = append(options, selectOption{

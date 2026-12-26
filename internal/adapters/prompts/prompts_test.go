@@ -17,7 +17,7 @@ func TestScriptPromptsBuildOutline(t *testing.T) {
 		t.Fatalf("NewScriptPrompts failed: %v", err)
 	}
 
-	out, err := p.BuildOutline(ModeDefault, &ports.OutlinePromptData{
+	out, err := p.BuildOutline(ScriptModeDefault, &ports.OutlinePromptData{
 		InputText:       "テスト元文章",
 		CharacterRoster: "- zundamon: ずんだもん",
 		MaxChapters:     3,
@@ -25,7 +25,7 @@ func TestScriptPromptsBuildOutline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildOutline failed: %v", err)
 	}
-	for _, want := range []string{"ずんだもん", "めたん", "つむぎ", "テスト元文章", "3"} {
+	for _, want := range []string{"ずんだもん", "テスト元文章", "3"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("outline prompt missing %q, got: %s", want, out)
 		}
@@ -76,7 +76,7 @@ func TestScriptPromptsBuildChapterScript(t *testing.T) {
 		t.Fatalf("NewScriptPrompts failed: %v", err)
 	}
 
-	out, err := p.BuildChapterScript(ModeDefault, &ports.ChapterPromptData{
+	out, err := p.BuildChapterScript(ScriptModeDefault, &ports.ChapterPromptData{
 		WorkTitle:       "テスト作品",
 		WorkDescription: "あらすじ",
 		OutlineDigest:   "第1章",
@@ -91,7 +91,7 @@ func TestScriptPromptsBuildChapterScript(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildChapterScript failed: %v", err)
 	}
-	for _, want := range []string{"ずんだもん", "めたん", "つむぎ", "テスト作品", "章タイトル", "10"} {
+	for _, want := range []string{"ずんだもん", "テスト作品", "章タイトル", "10"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("chapter prompt missing %q, got: %s", want, out)
 		}
