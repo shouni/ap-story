@@ -40,6 +40,14 @@ func testCharacters(t *testing.T) *characterkit.Characters {
 				characterkit.SheetParts:       "gs://test-bucket/character/riku/job-9.png",
 			},
 			VisualCues: []string{"black hair"},
+			// One look with its own reference image, one that has none yet.
+			Looks: map[string]characterkit.Look{
+				"winter": {
+					AddCues:      []string{"long coat"},
+					ReferenceURL: "gs://test-bucket/character-reference/riku/looks/winter.jpg",
+				},
+				"stage": {AddCues: []string{"stage outfit"}},
+			},
 		},
 	})
 	if err != nil {
