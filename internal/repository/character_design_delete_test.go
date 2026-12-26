@@ -17,15 +17,15 @@ func TestDeleteCharacterDesignRemovesImageAndDesignJobState(t *testing.T) {
 	t.Parallel()
 
 	store := newMemStore()
-	imagePath := putCharacterDesignImage(store, "zundamon", "c20260718-000000-eeee5555")
+	imagePath := putCharacterDesignImage(store, "sora", "c20260718-000000-eeee5555")
 	// Current format: a standalone job's state is under design-jobs/ and is deleted with the job.
 	statePath := "gs://test-bucket/design-jobs/c20260718-000000-eeee5555/comic_state.json"
 	store.put(statePath,
-		`{"version":1,"id":"c20260718-000000-eeee5555","design_sheets":[{"character_id":"zundamon","image_url":"`+imagePath+`"}]}`)
+		`{"version":1,"id":"c20260718-000000-eeee5555","design_sheets":[{"character_id":"sora","image_url":"`+imagePath+`"}]}`)
 
 	status := newFakeStatusStore()
 	repo := newTestRepositoryWithStatus(store, status)
-	if err := repo.DeleteCharacterDesign(context.Background(), "zundamon", "c20260718-000000-eeee5555"); err != nil {
+	if err := repo.DeleteCharacterDesign(context.Background(), "sora", "c20260718-000000-eeee5555"); err != nil {
 		t.Fatalf("DeleteCharacterDesign failed: %v", err)
 	}
 
@@ -45,13 +45,13 @@ func TestDeleteCharacterDesignRemovesImageAndLegacyDesignOnlyState(t *testing.T)
 	t.Parallel()
 
 	store := newMemStore()
-	imagePath := putCharacterDesignImage(store, "zundamon", "c20260718-000000-aaaa1111")
+	imagePath := putCharacterDesignImage(store, "sora", "c20260718-000000-aaaa1111")
 	// Legacy format: a standalone job's state remains in comics/ (identified by having no chapters and deleted).
 	putState(store, "c20260718-000000-aaaa1111",
-		`{"version":1,"id":"c20260718-000000-aaaa1111","design_sheets":[{"character_id":"zundamon","image_url":"`+imagePath+`"}]}`)
+		`{"version":1,"id":"c20260718-000000-aaaa1111","design_sheets":[{"character_id":"sora","image_url":"`+imagePath+`"}]}`)
 
 	repo := newTestRepository(store)
-	if err := repo.DeleteCharacterDesign(context.Background(), "zundamon", "c20260718-000000-aaaa1111"); err != nil {
+	if err := repo.DeleteCharacterDesign(context.Background(), "sora", "c20260718-000000-aaaa1111"); err != nil {
 		t.Fatalf("DeleteCharacterDesign failed: %v", err)
 	}
 
@@ -67,15 +67,15 @@ func TestDeleteCharacterDesignKeepsComicStateButPrunesReference(t *testing.T) {
 	t.Parallel()
 
 	store := newMemStore()
-	imagePath := putCharacterDesignImage(store, "zundamon", "c20260718-000000-bbbb2222")
+	imagePath := putCharacterDesignImage(store, "sora", "c20260718-000000-bbbb2222")
 	// With chapters = a comic job. The state stays; only the reference to the deleted image is removed.
 	putState(store, "c20260718-000000-bbbb2222",
 		`{"version":1,"id":"c20260718-000000-bbbb2222","chapters":[{"id":"ch01"}],`+
-			`"design_sheets":[{"character_id":"zundamon","image_url":"`+imagePath+`"},`+
-			`{"character_id":"metan","image_url":"gs://test-bucket/character/metan/other.png"}]}`)
+			`"design_sheets":[{"character_id":"sora","image_url":"`+imagePath+`"},`+
+			`{"character_id":"riku","image_url":"gs://test-bucket/character/riku/other.png"}]}`)
 
 	repo := newTestRepository(store)
-	if err := repo.DeleteCharacterDesign(context.Background(), "zundamon", "c20260718-000000-bbbb2222"); err != nil {
+	if err := repo.DeleteCharacterDesign(context.Background(), "sora", "c20260718-000000-bbbb2222"); err != nil {
 		t.Fatalf("DeleteCharacterDesign failed: %v", err)
 	}
 
@@ -90,7 +90,7 @@ func TestDeleteCharacterDesignKeepsComicStateButPrunesReference(t *testing.T) {
 	if strings.Contains(string(stateJSON), imagePath) {
 		t.Error("deleted image reference remains in state")
 	}
-	if !strings.Contains(string(stateJSON), "metan/other.png") {
+	if !strings.Contains(string(stateJSON), "riku/other.png") {
 		t.Error("unrelated design sheet reference was lost")
 	}
 }
@@ -99,10 +99,10 @@ func TestDeleteCharacterDesignWithoutStateRemovesImageOnly(t *testing.T) {
 	t.Parallel()
 
 	store := newMemStore()
-	imagePath := putCharacterDesignImage(store, "zundamon", "c20260718-000000-cccc3333")
+	imagePath := putCharacterDesignImage(store, "sora", "c20260718-000000-cccc3333")
 
 	repo := newTestRepository(store)
-	if err := repo.DeleteCharacterDesign(context.Background(), "zundamon", "c20260718-000000-cccc3333"); err != nil {
+	if err := repo.DeleteCharacterDesign(context.Background(), "sora", "c20260718-000000-cccc3333"); err != nil {
 		t.Fatalf("DeleteCharacterDesign failed: %v", err)
 	}
 	if store.has(imagePath) {
@@ -114,7 +114,7 @@ func TestDeleteCharacterDesignFailsWhenImageMissing(t *testing.T) {
 	t.Parallel()
 
 	repo := newTestRepository(newMemStore())
-	if err := repo.DeleteCharacterDesign(context.Background(), "zundamon", "c20260718-000000-dddd4444"); err == nil {
+	if err := repo.DeleteCharacterDesign(context.Background(), "sora", "c20260718-000000-dddd4444"); err == nil {
 		t.Error("DeleteCharacterDesign for missing image succeeded, want error")
 	}
 }
@@ -123,7 +123,7 @@ func TestDeleteCharacterDesignRejectsInvalidJobID(t *testing.T) {
 	t.Parallel()
 
 	repo := newTestRepository(newMemStore())
-	if err := repo.DeleteCharacterDesign(context.Background(), "zundamon", "../escape"); err == nil {
+	if err := repo.DeleteCharacterDesign(context.Background(), "sora", "../escape"); err == nil {
 		t.Error("DeleteCharacterDesign with invalid job id succeeded, want error")
 	}
 }

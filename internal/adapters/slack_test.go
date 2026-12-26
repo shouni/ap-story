@@ -96,10 +96,10 @@ func TestSlackContentLinksToCharacterPageForDesignSheet(t *testing.T) {
 	content := adapter.buildContent(domain.Task{
 		Command:      domain.TaskCommandGenerateDesignSheet,
 		JobID:        "job-1",
-		CharacterIDs: []string{"zundamon"},
+		CharacterIDs: []string{"sora"},
 	}).String()
 
-	if !strings.Contains(content, "**Character Page:** [https://example.com/characters/zundamon]") {
+	if !strings.Contains(content, "**Character Page:** [https://example.com/characters/sora]") {
 		t.Errorf("content = %q, want character page link", content)
 	}
 	if strings.Contains(content, "History Detail") {
@@ -114,7 +114,7 @@ func TestSlackContentLinksToCharacterListForCompositeDesignSheet(t *testing.T) {
 	content := adapter.buildContent(domain.Task{
 		Command:      domain.TaskCommandGenerateDesignSheet,
 		JobID:        "job-1",
-		CharacterIDs: []string{"zundamon", "metan"},
+		CharacterIDs: []string{"sora", "riku"},
 	}).String()
 
 	if !strings.Contains(content, "**Character Page:** [https://example.com/characters]") {

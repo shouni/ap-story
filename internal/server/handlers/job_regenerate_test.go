@@ -44,7 +44,7 @@ func TestRegenerateComicDesignSheet(t *testing.T) {
 	q := &fakeTaskQueue{}
 	h := newTestHandler(t, q)
 
-	body := `{"command": "generate_design_sheet", "character_ids": ["zundamon", "metan"], "aspect_ratio": "9:16"}`
+	body := `{"command": "generate_design_sheet", "character_ids": ["sora", "riku"], "aspect_ratio": "9:16"}`
 	req := regenerateRequest(t, body)
 	rec := httptest.NewRecorder()
 	h.JobRegenerate(rec, req)
@@ -273,7 +273,7 @@ func TestRegenerateRejectsUnknownChoices(t *testing.T) {
 
 	cases := map[string]string{
 		"image model": `{"command": "regenerate_panel", "panel_id": "ch01-p01", "model_override": "no-such-model"}`,
-		"style mode":  `{"command": "generate_design_sheet", "character_ids": ["zundamon"], "style_mode": "no-such-style"}`,
+		"style mode":  `{"command": "generate_design_sheet", "character_ids": ["sora"], "style_mode": "no-such-style"}`,
 		"text model":  `{"command": "regenerate_chapter_script", "chapter_id": "ch01", "text_model": "no-such-model"}`,
 	}
 	for name, body := range cases {

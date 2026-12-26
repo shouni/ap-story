@@ -13,10 +13,10 @@ func keyframeData(t *testing.T, purpose, style string) *ports.PanelPromptData {
 	return &ports.PanelPromptData{
 		Panel: comic.Panel{
 			ID: "ch01-p01", Shot: "wide", Setting: "highway at night", VisualAnchor: "city lights streak past",
-			Characters: []comic.PanelCharacter{{CharacterID: "zundamon", Prominence: comic.ProminencePrimary}},
+			Characters: []comic.PanelCharacter{{CharacterID: "sora", Prominence: comic.ProminencePrimary}},
 		},
 		Characters:  testCharacters(t),
-		SubjectIDs:  []string{"zundamon"},
+		SubjectIDs:  []string{"sora"},
 		StyleMode:   style,
 		AspectRatio: "16:9",
 		Purpose:     purpose,
@@ -32,7 +32,7 @@ func TestKeyframePromptAsksForAFullBleedStillWithoutText(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildPanel: %v", err)
 	}
-	for _, want := range []string{"Cinematic keyframe still, full-bleed 16:9 frame.", "[Subject 1: ずんだもん", "No panel border, no text, no signage, no letters."} {
+	for _, want := range []string{"Cinematic keyframe still, full-bleed 16:9 frame.", "[Subject 1: ソラ", "No panel border, no text, no signage, no letters."} {
 		if !strings.Contains(user, want) {
 			t.Errorf("user prompt lacks %q\n%s", want, user)
 		}

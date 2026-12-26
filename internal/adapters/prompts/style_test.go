@@ -82,20 +82,20 @@ func TestPromptsUseSelectedStyle(t *testing.T) {
 	require.NoError(t, err)
 
 	chars, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}},
+		{ID: "sora", Name: "ソラ", ReferenceURL: "gs://b/z.png", VisualCues: []string{"light brown hair"}},
 	})
 	require.NoError(t, err)
 
 	panel := comic.Panel{
 		ID:           "ch01-p01",
 		VisualAnchor: "sunset classroom",
-		Characters:   []comic.PanelCharacter{{CharacterID: "zundamon", Prominence: comic.ProminencePrimary}},
+		Characters:   []comic.PanelCharacter{{CharacterID: "sora", Prominence: comic.ProminencePrimary}},
 	}
 
 	_, panelUser, panelNegative, err := PanelPrompt{Styles: styles}.BuildPanel(&ports.PanelPromptData{
 		Panel:      panel,
 		Characters: chars,
-		SubjectIDs: []string{"zundamon"},
+		SubjectIDs: []string{"sora"},
 		StyleMode:  "manga_mono",
 	})
 	require.NoError(t, err)
@@ -123,7 +123,7 @@ func TestPanelPromptRejectsUnknownStyleMode(t *testing.T) {
 	require.NoError(t, err)
 
 	chars, err := characterkit.NewCharacters([]comic.Character{
-		{ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/z.png", VisualCues: []string{"green hair"}},
+		{ID: "sora", Name: "ソラ", ReferenceURL: "gs://b/z.png", VisualCues: []string{"light brown hair"}},
 	})
 	require.NoError(t, err)
 
@@ -171,7 +171,7 @@ func TestDesignSheetUsesSheetSafeStyle(t *testing.T) {
 		require.NoError(t, err)
 
 		_, user, negative, err := (DesignPrompt{Styles: styles}).BuildDesignSheet(&ports.DesignSheetPromptData{
-			Descriptions: []string{"ずんだもん (green hair)"},
+			Descriptions: []string{"ソラ (light brown hair)"},
 			StyleMode:    mode,
 		})
 		require.NoError(t, err, "mode=%s", mode)

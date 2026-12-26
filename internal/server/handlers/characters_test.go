@@ -28,10 +28,10 @@ func TestServeCharactersRendersRosterWithMasterReferenceThumbnail(t *testing.T) 
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"Zundamon", "/characters/zundamon",
-		"/characters/reference/zundamon/default.png", // the master reference image is used as the thumbnail
-		"Metan", "/characters/metan",
-		"/characters/reference/metan/default.png",
+		"Sora", "/characters/sora",
+		"/characters/reference/sora/default.png", // the master reference image is used as the thumbnail
+		"Riku", "/characters/riku",
+		"/characters/reference/riku/default.png",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)
@@ -44,14 +44,14 @@ func TestServeCharacterDetailRendersReferencesAndHistoryNewestFirst(t *testing.T
 
 	repo := &fakeComicRepository{
 		characterHistory: map[string][]domain.CharacterDesignHistoryItem{
-			"zundamon": {
-				{JobID: "job-2", ImageURL: "gs://test-bucket/character/zundamon/job-2.png"},
-				{JobID: "job-1", ImageURL: "gs://test-bucket/character/zundamon/job-1.png"},
+			"sora": {
+				{JobID: "job-2", ImageURL: "gs://test-bucket/character/sora/job-2.png"},
+				{JobID: "job-1", ImageURL: "gs://test-bucket/character/sora/job-1.png"},
 			},
 		},
 	}
 	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, repo)
-	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/zundamon", "", "characterID", "zundamon")
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/sora", "", "characterID", "sora")
 	rec := httptest.NewRecorder()
 
 	h.Character(rec, req)
@@ -61,11 +61,11 @@ func TestServeCharacterDetailRendersReferencesAndHistoryNewestFirst(t *testing.T
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"Zundamon",
-		"/characters/reference/zundamon/default.png", // master reference image
-		"/characters/images/zundamon/job-2.png",      // generation history (newest first)
-		"/characters/images/zundamon/job-1.png",
-		"/compose/design-sheet?character_id=zundamon",
+		"Sora",
+		"/characters/reference/sora/default.png", // master reference image
+		"/characters/images/sora/job-2.png",      // generation history (newest first)
+		"/characters/images/sora/job-1.png",
+		"/compose/design-sheet?character_id=sora",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)
@@ -77,7 +77,7 @@ func TestServeCharacterDetailRendersMultipleReferenceAspectRatios(t *testing.T) 
 	t.Parallel()
 
 	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, &fakeComicRepository{})
-	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/metan", "", "characterID", "metan")
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/riku", "", "characterID", "riku")
 	rec := httptest.NewRecorder()
 
 	h.Character(rec, req)
@@ -87,8 +87,8 @@ func TestServeCharacterDetailRendersMultipleReferenceAspectRatios(t *testing.T) 
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"/characters/reference/metan/default.png",
-		"/characters/reference/metan/16x9.png",
+		"/characters/reference/riku/default.png",
+		"/characters/reference/riku/16x9.png",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)
@@ -100,7 +100,7 @@ func TestServeCharacterDetailRendersEmptyState(t *testing.T) {
 	t.Parallel()
 
 	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, &fakeComicRepository{})
-	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/zundamon", "", "characterID", "zundamon")
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/sora", "", "characterID", "sora")
 	rec := httptest.NewRecorder()
 
 	h.Character(rec, req)
@@ -134,7 +134,7 @@ func manyDesignHistoryItems(count int) []domain.CharacterDesignHistoryItem {
 		jobID := fmt.Sprintf("job-%02d", i)
 		items = append(items, domain.CharacterDesignHistoryItem{
 			JobID:    jobID,
-			ImageURL: "gs://test-bucket/character/zundamon/" + jobID + ".png",
+			ImageURL: "gs://test-bucket/character/sora/" + jobID + ".png",
 		})
 	}
 	return items
@@ -145,11 +145,11 @@ func TestServeCharacterDetailCapsHistoryWithLinkToFullList(t *testing.T) {
 
 	repo := &fakeComicRepository{
 		characterHistory: map[string][]domain.CharacterDesignHistoryItem{
-			"zundamon": manyDesignHistoryItems(characterDetailHistoryLimit + 3),
+			"sora": manyDesignHistoryItems(characterDetailHistoryLimit + 3),
 		},
 	}
 	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, repo)
-	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/zundamon", "", "characterID", "zundamon")
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/sora", "", "characterID", "sora")
 	rec := httptest.NewRecorder()
 
 	h.Character(rec, req)
@@ -165,7 +165,7 @@ func TestServeCharacterDetailCapsHistoryWithLinkToFullList(t *testing.T) {
 	if strings.Contains(body, "job-03.png") {
 		t.Errorf("body should not contain entries beyond the cap")
 	}
-	if !strings.Contains(body, "/characters/zundamon/design-sheets") {
+	if !strings.Contains(body, "/characters/sora/design-sheets") {
 		t.Errorf("body missing link to full history page")
 	}
 	if !strings.Contains(body, "15件") {
@@ -178,11 +178,11 @@ func TestServeCharacterHistoryRendersAllEntries(t *testing.T) {
 
 	repo := &fakeComicRepository{
 		characterHistory: map[string][]domain.CharacterDesignHistoryItem{
-			"zundamon": manyDesignHistoryItems(characterDetailHistoryLimit + 3),
+			"sora": manyDesignHistoryItems(characterDetailHistoryLimit + 3),
 		},
 	}
 	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, repo)
-	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/zundamon/design-sheets", "", "characterID", "zundamon")
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/sora/design-sheets", "", "characterID", "sora")
 	rec := httptest.NewRecorder()
 
 	h.CharacterDesignSheets(rec, req)
@@ -201,9 +201,9 @@ func TestDeleteCharacterDesignDeletesViaRepository(t *testing.T) {
 
 	repo := &fakeComicRepository{}
 	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, repo)
-	req := httptest.NewRequest(http.MethodDelete, "/characters/zundamon/design-sheets/job-1", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/characters/sora/design-sheets/job-1", nil)
 	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("characterID", "zundamon")
+	rctx.URLParams.Add("characterID", "sora")
 	rctx.URLParams.Add("jobID", "job-1")
 	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
 	rec := httptest.NewRecorder()
@@ -213,8 +213,8 @@ func TestDeleteCharacterDesignDeletesViaRepository(t *testing.T) {
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNoContent)
 	}
-	if len(repo.deletedDesigns) != 1 || repo.deletedDesigns[0] != "zundamon/job-1" {
-		t.Errorf("deletedDesigns = %v, want [zundamon/job-1]", repo.deletedDesigns)
+	if len(repo.deletedDesigns) != 1 || repo.deletedDesigns[0] != "sora/job-1" {
+		t.Errorf("deletedDesigns = %v, want [sora/job-1]", repo.deletedDesigns)
 	}
 }
 
@@ -247,7 +247,7 @@ func TestServeCharacterDetailRendersSheetsByKind(t *testing.T) {
 	t.Parallel()
 
 	h := newTestHandlerWithRepo(t, &fakeTaskQueue{}, &fakeComicRepository{})
-	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/metan", "", "characterID", "metan")
+	req := httptestRequestWithURLParam(t, http.MethodGet, "/characters/riku", "", "characterID", "riku")
 	rec := httptest.NewRecorder()
 
 	h.Character(rec, req)
@@ -258,8 +258,8 @@ func TestServeCharacterDetailRendersSheetsByKind(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		"補助の設定画",
-		`id="sheet-expressions"`, "表情", "/characters/reference/metan/expressions.png",
-		`id="sheet-parts"`, "小物", "/characters/images/metan/job-9.png",
+		`id="sheet-expressions"`, "表情", "/characters/reference/riku/expressions.png",
+		`id="sheet-parts"`, "小物", "/characters/images/riku/job-9.png",
 		`id="sheet-outfit"`, "別の衣装", "未登録",
 		`id="sheet-parts2"`, "小物 2",
 	} {
