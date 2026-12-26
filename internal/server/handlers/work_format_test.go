@@ -69,7 +69,7 @@ func TestEnqueueComicChecksTheScriptModesOwnCast(t *testing.T) {
 	h := newTestHandler(t, q)
 	// characters.json is replaced without a deploy, so a mode can outlive a character it was written for.
 	h.scriptModes = []prompts.ModeInfo{
-		{Name: prompts.ModeDefault, Cast: []string{"zundamon", "metan"}},
+		{Name: prompts.ScriptModeDefault, Cast: []string{"zundamon", "metan"}},
 		{Name: "orphaned", Cast: []string{"zundamon", "retired"}},
 	}
 
@@ -94,7 +94,7 @@ func TestComicOptionsListWorkChoicesAndModeFormats(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t, &fakeTaskQueue{})
 	h.scriptModes = []prompts.ModeInfo{
-		{Name: prompts.ModeDefault, Cast: []string{"zundamon"}},
+		{Name: "with_cast", Cast: []string{"zundamon"}},
 		{Name: "song_story", MaxChapters: 1, MaxPanels: 8, MaxPanelsPerPage: 8},
 	}
 
@@ -109,7 +109,7 @@ func TestComicOptionsListWorkChoicesAndModeFormats(t *testing.T) {
 		t.Errorf("langs = %v, aspect_ratios = %v; want the lists the submission is validated against", resp.Langs, resp.AspectRatios)
 	}
 	if got := resp.ScriptModes[0].Cast; !slices.Equal(got, []string{"zundamon"}) {
-		t.Errorf("default mode cast = %v, want [zundamon]", got)
+		t.Errorf("with_cast cast = %v, want [zundamon]", got)
 	}
 	if song := resp.ScriptModes[1]; song.MaxChapters != 1 || song.MaxPanels != 8 || song.MaxPanelsPerPage != 8 {
 		t.Errorf("song_story format = %+v, want 1 chapter and 8 panels on one page", song)

@@ -19,7 +19,7 @@ func TestEnqueueComicSuccess(t *testing.T) {
 	q := &fakeTaskQueue{}
 	h := newTestHandler(t, q)
 
-	body := `{"source_text": "元文章", "script_mode": "default"}`
+	body := `{"source_text": "元文章", "script_mode": "song_story"}`
 	req := httptest.NewRequest(http.MethodPost, "/jobs", bytes.NewBufferString(body))
 	rec := httptest.NewRecorder()
 

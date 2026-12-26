@@ -208,7 +208,7 @@ run the go-comic-kit operation → save the state", and `render_comic` skips pan
 | `lang` | The language the dialogue is written and lettered in for `compose_comic` and `duplicate_comic`: `ja` (read right to left; the default — lettered vertically by the model on `model` pages, horizontally on `layout` pages) or `en` (horizontal, read left to right). Recorded on the work. |
 | `panel_count` (comic) | The exact number of panels each chapter of a `compose_comic` work is written with. 0 or empty lets the script decide. Above the script mode's `max_panels` (go-comic-kit's 8 for a mode that declares none) is a 400. Recorded on the work, so a regenerated chapter has as many. |
 | `aspect_ratio` (comic) | The ratio of a `compose_comic` work's panels and pages: `3:4` / `9:16` / `1:1`. Empty means `IMAGE_ASPECT_RATIO`. Recorded on the work, so later jobs draw at the same ratio. |
-| `character_ids` (comic) | The cast of a `compose_comic` work: the only characters its script may use. Empty means the script mode's own `cast`, or every character when the mode declares none. |
+| `character_ids` (comic) | The cast of a `compose_comic` work: the only characters its script may use. Empty means the script mode's own `cast`, or every character when the mode declares none. Wherever a job takes a character ID, `id@look` names a character wearing one of her `looks` (go-character-kit). |
 | `source_job_id` | The work `duplicate_comic` copies from. |
 | `page_composition` | How a work's pages are composed, recorded on it: `layout` (laid out and lettered in code, no AI call; the default of `compose_comic` and `compose_comic_script` since 2026-12-07) or `model` (the image model draws each page from the panels and letters it; a work with none recorded is this). `compose_comic` (JSON), `compose_comic_script` and `duplicate_comic` take it. |
 | `pages` | The pages `reletter_pages` composes again. |
@@ -229,7 +229,7 @@ all use the recorded choices, so one work never switches to a different model or
 {
   "command": "compose_comic",
   "source_url": "https://example.com/story",
-  "script_mode": "default",
+  "script_mode": "song_story",
   "style_mode": "default",
   "text_model": "<one of GEMINI_MODELS>",
   "image_model": "<one of IMAGE_MODELS>",

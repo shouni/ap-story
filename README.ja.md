@@ -207,7 +207,7 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
 | `script_mode` / `style_mode` | 台本モード（`assets/prompts/outline`・`chapter` の `.md`、ファイル名がモード名）と画風モード（`assets/prompts/styles.json`）。一覧は `GET /comic-options`。 |
 | `lang` | `compose_comic` と `duplicate_comic` で、セリフを書いて文字を入れる言語。`ja`（右から左。既定。`model` のページはモデルが縦書きで、`layout` のページは横書きで写植します）か `en`（横書き・左から右）。作品に記録されます。 |
 | `aspect_ratio`（漫画） | `compose_comic` の作品のコマとページの比率。`3:4` / `9:16` / `1:1`。空なら `IMAGE_ASPECT_RATIO`。作品に記録され、あとのジョブも同じ比率で描きます。 |
-| `character_ids`（漫画） | `compose_comic` の作品の登場キャラクター。台本に出してよいのはこのキャラクターだけです。空なら台本モードの `cast`、モードが宣言していなければ全員。 |
+| `character_ids`（漫画） | `compose_comic` の作品の登場キャラクター。台本に出してよいのはこのキャラクターだけです。空なら台本モードの `cast`、モードが宣言していなければ全員。キャラクター ID を書く所では、どこでも `id@装い` で装い（go-character-kit の `looks`）を選べます。 |
 | `source_job_id` | `duplicate_comic` が複製する元の作品。 |
 | `page_composition` | 作品のページの組み方。作品に記録されます。`model`（画像モデルがコマからページを描いて写植する。`compose_comic` の既定）か `layout`（コードで組んで写植する。AI 呼び出しなし。`compose_comic_script` の既定）。`compose_comic`（JSON）・`compose_comic_script`・`duplicate_comic` が受け付けます。 |
 | `pages` | `reletter_pages` が合成し直すページ。 |
@@ -228,7 +228,7 @@ go-comic-kit の操作を実行 → state を保存」の形で、`render_comic`
 {
   "command": "compose_comic",
   "source_url": "https://example.com/story",
-  "script_mode": "default",
+  "script_mode": "song_story",
   "style_mode": "default",
   "text_model": "<GEMINI_MODELS のいずれか>",
   "image_model": "<IMAGE_MODELS のいずれか>",

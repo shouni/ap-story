@@ -228,8 +228,8 @@ document.addEventListener('click', (event) => {
 // Merely opening the detail page fetches signed URLs for every panel, so adding the script there
 // would make everyone pay the cost every time, even those who never look at it.
 
-// SOFT_LINE_LIMIT is the dialogue length the script prompt asks of the writing
-// (assets/prompts/chapter/default.md). Saving still works beyond it, but
+// SOFT_LINE_LIMIT is the dialogue length above which a line is marked. The script prompt asks for
+// less (assets/prompts/chapter/song_story.md). Saving still works beyond it, but
 // the bubble hides the panel's art, so it is marked to be noticed while reading.
 const SOFT_LINE_LIMIT = 25;
 

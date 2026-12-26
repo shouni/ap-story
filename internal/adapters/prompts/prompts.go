@@ -1,7 +1,5 @@
 // Package prompts implements ap-story's own Outline/ChapterScript/DesignSheet prompts as
 // go-comic-kit's ports.OutlinePrompt / ports.ChapterScriptPrompt / ports.DesignSheetPrompt.
-// The casting of Zundamon, Metan and Tsumugi and the world (SF-mecha-action-style tech-learning comics)
-// follow the structure of the sister project's dialogue prompts.
 package prompts
 
 import (
@@ -14,8 +12,11 @@ import (
 	"github.com/shouni/ap-story/assets"
 )
 
-// ModeDefault is the name of the default prompt mode.
+// ModeDefault is the name of the default art-style mode.
 const ModeDefault = "default"
+
+// ScriptModeDefault is the script mode used when a job names none.
+const ScriptModeDefault = "song_story"
 
 // ScriptPrompts are ap-story's own Outline/ChapterScript prompts.
 type ScriptPrompts struct {
@@ -67,7 +68,7 @@ func (p *ScriptPrompts) ModeInfos() []ModeInfo {
 // kit rejects the mode itself when the prompt is built.
 func (p *ScriptPrompts) ModeInfo(mode string) ModeInfo {
 	if mode == "" {
-		mode = ModeDefault
+		mode = ScriptModeDefault
 	}
 	return p.infos[mode]
 }
@@ -139,7 +140,7 @@ func sortedInfos(builder *promptkit.Builder, infos map[string]ModeInfo) []ModeIn
 // deliberately not used.
 func execute(builder *promptkit.Builder, mode string, data any) (string, error) {
 	if mode == "" {
-		mode = ModeDefault
+		mode = ScriptModeDefault
 	}
 	out, err := builder.Build(mode, data)
 	if err != nil {

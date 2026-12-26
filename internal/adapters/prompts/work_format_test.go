@@ -1,7 +1,6 @@
 package prompts
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -171,7 +170,7 @@ func sheetCharacters(t *testing.T) *comic.Characters {
 	t.Helper()
 	cm, err := characterkit.NewCharacters([]comic.Character{
 		{
-			ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png", IsDefault: true,
+			ID: "zundamon", Name: "ずんだもん", ReferenceURL: "gs://b/zunda.png",
 			VisualCues: []string{"green hair", "soft smooth gradients"},
 		},
 		{ID: "metan", Name: "めたん", ReferenceURL: "gs://b/metan.png", VisualCues: []string{"purple hair"}},
@@ -246,10 +245,8 @@ func TestScriptModesDeclareTheirFormat(t *testing.T) {
 		t.Fatalf("NewScriptPrompts() error = %v", err)
 	}
 
-	// The default mode is written for these three by name. Without a cast the script model is
-	// also shown every character added to characters.json for other work.
-	if got, want := p.ModeInfo("").Cast, []string{"zundamon", "metan", "tsumugi"}; !slices.Equal(got, want) {
-		t.Errorf("default cast = %v, want %v", got, want)
+	if got := p.ModeInfo("").Name; got != ScriptModeDefault {
+		t.Errorf("mode for an empty name = %q, want %q", got, ScriptModeDefault)
 	}
 	// One page of four to eight panels: the page limit must be the panel limit, or a deployment
 	// whose pages hold six breaks a long song onto two pages.

@@ -235,7 +235,7 @@ func newTestHandlerFull(t *testing.T, q *fakeTaskQueue, repo *fakeComicRepositor
 		GeminiModels: []string{"gemini-model", "gemini-alt"},
 		// In production these are template names under assets/prompts. Here the only purpose is
 		// validating the options, so it has one default mode and one extra mode.
-		ScriptModes: []prompts.ModeInfo{{Name: prompts.ModeDefault}, {Name: "alt"}},
+		ScriptModes: []prompts.ModeInfo{{Name: prompts.ScriptModeDefault}, {Name: "alt"}},
 		StyleModes:  []prompts.ModeInfo{{Name: prompts.ModeDefault}, {Name: "watercolor"}},
 	})
 	if err != nil {
