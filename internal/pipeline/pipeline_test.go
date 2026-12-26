@@ -59,10 +59,14 @@ func (f *fakeChapterScript) GenerateChapterScript(_ context.Context, state *comi
 	return state, nil
 }
 
-type fakeDesignSheet struct{ called int }
+type fakeDesignSheet struct {
+	called  int
+	lastReq ports.DesignSheetRequest
+}
 
 func (f *fakeDesignSheet) GenerateDesignSheet(_ context.Context, state *comic.MangaState, req ports.DesignSheetRequest) (*comic.MangaState, error) {
 	f.called++
+	f.lastReq = req
 	if state == nil {
 		state = &comic.MangaState{Version: comic.StateSchemaVersion}
 	}
@@ -395,12 +399,17 @@ func TestRunnerGenerateDesignSheetWithoutExistingJob(t *testing.T) {
 		Command:      domain.TaskCommandGenerateDesignSheet,
 		JobID:        "job-design",
 		CharacterIDs: []string{"sora"},
+		Layout:       domain.DesignLayoutExpressions,
+		Expressions:  []string{"tired", "relieved"},
 	}
 	if err := r.Run(context.Background(), task); err != nil {
 		t.Fatalf("Run failed: %v", err)
 	}
 	if design.called != 1 {
 		t.Errorf("design.called = %d, want 1", design.called)
+	}
+	if design.lastReq.Layout != task.Layout || !slices.Equal(design.lastReq.Expressions, task.Expressions) {
+		t.Errorf("layout, expressions = %q, %v, want the task's", design.lastReq.Layout, design.lastReq.Expressions)
 	}
 	// The state of a standalone generation with no existing comic state is saved in design-jobs/, not comics/
 	savedPath := "gs://test-bucket/design-jobs/job-design/comic_state.json"

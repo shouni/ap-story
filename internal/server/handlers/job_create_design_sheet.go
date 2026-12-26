@@ -10,9 +10,12 @@ import (
 // designSheetAPIRequest is the JSON body of POST /jobs (command=generate_design_sheet).
 // The web form (POST /jobs (command=generate_design_sheet)) shares the same input fields through the core logic (newDesignSheetTask).
 type designSheetAPIRequest struct {
-	CharacterIDs         []string `json:"character_ids"`
-	AspectRatio          string   `json:"aspect_ratio,omitempty"`
-	Layout               string   `json:"layout,omitempty"`
+	CharacterIDs []string `json:"character_ids"`
+	AspectRatio  string   `json:"aspect_ratio,omitempty"`
+	Layout       string   `json:"layout,omitempty"`
+	// Expressions replace the standard six faces of layout=expressions. JSON only: the form does
+	// not offer them.
+	Expressions          []string `json:"expressions,omitempty"`
 	StyleMode            string   `json:"style_mode,omitempty"`
 	ModelOverride        string   `json:"model_override,omitempty"`
 	ReferenceURLOverride string   `json:"reference_url_override,omitempty"`
