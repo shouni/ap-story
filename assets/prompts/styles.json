@@ -10,6 +10,16 @@
     "negative": "monochrome, black and white, greyscale, screentone, hatching, dot shades, ink sketch, line art only, realistic photo, 3d render, oil painting texture"
   },
   {
+    "name": "anime_film",
+    "direction": "現代の劇場アニメ調。輪郭線のない背景と、にじむ光、奥行きのある空気",
+    "use_when": "動画の元になる一枚絵など、映像として見せたいとき",
+    "avoids": "漫画らしい平らな塗りと太い線",
+    "category": "カラー",
+    "style": "contemporary theatrical anime film still, characters with thin delicate line art and soft two-tone shading, expressive eyes, digitally painted background without outlines, crisp modern perspective, rich saturated colors with clean deep shadows, luminous light sources with soft bloom, colored reflected light, subtle atmospheric depth, cinematic lighting, no 3D effect, high resolution",
+    "design_style": "contemporary theatrical anime character reference art, thin delicate line art, soft two-tone shading, clean saturated colors, clear character features, no 3D effect, high resolution",
+    "negative": "monochrome, black and white, greyscale, screentone, hatching, dot shades, ink sketch, line art only, realistic photo, 3d render, thick outlines, black outlines on buildings, flat color blocking, film grain, sepia, faded vintage colors"
+  },
+  {
     "name": "retro_anime",
     "direction": "90年代セル画調。粒状感と暖色のアナログ発色",
     "use_when": "往年のロボットアニメのオマージュを効かせたいとき",
