@@ -262,7 +262,7 @@ func (r *Runner) recordOutcome(ctx context.Context, task *domain.Task, status st
 	return nil
 }
 
-// partialSaveTimeout is the time allowed for saving on failure.
+// partialSaveTimeout is the time allowed for saving on failure, and for each save during a batch.
 // It runs detached from the caller's context, so it is kept short.
 const partialSaveTimeout = 30 * time.Second
 
