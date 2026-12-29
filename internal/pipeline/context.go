@@ -4,9 +4,12 @@ package pipeline
 
 import (
 	"cmp"
+	"context"
+	"log/slog"
 
 	"github.com/shouni/go-comic-kit/comic"
 	"github.com/shouni/go-comic-kit/ports"
+	"github.com/shouni/go-comic-kit/store"
 	"github.com/shouni/go-remote-io/remoteio"
 
 	"github.com/shouni/ap-story/internal/domain"
@@ -218,5 +221,21 @@ func (pc *Context) batchOptions(imageSize string, skipGenerated bool) ports.Batc
 		OutputDir:     pc.OutputDir,
 		ChapterID:     pc.Task.ChapterID,
 		SkipGenerated: skipGenerated,
+		OnRecorded:    pc.saveProgress,
+	}
+}
+
+// saveProgress saves the state after each panel or page of a batch, so a process that dies
+// part-way loses only the images still being drawn and the redelivered task resumes from
+// the rest. A failed save is only a warning: the next one carries the same records, and the
+// save after the batch still follows. Once ctx is done, Runner.savePartialResults saves.
+func (pc *Context) saveProgress(ctx context.Context, manga *comic.MangaState) {
+	if ctx.Err() != nil {
+		return
+	}
+	saveCtx, cancel := context.WithTimeout(ctx, partialSaveTimeout)
+	defer cancel()
+	if _, err := store.Save(saveCtx, pc.Writer, manga, pc.OutputDir); err != nil {
+		slog.WarnContext(ctx, "failed to save batch progress", "error", err)
 	}
 }
